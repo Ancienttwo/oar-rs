@@ -1,6 +1,6 @@
 //! Local discovery never logs in, updates packages or calls a provider.
 use crate::executable::{bare, search_path};
-pub(crate) use crate::executable::{env_value, resolve_bin};
+pub(crate) use crate::executable::{env_value, resolve_bin, set_env_value};
 use crate::{process::Launch, *};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -111,13 +111,6 @@ impl Installation {
 pub struct ProbeOptions {
     pub env: Environment,
     pub timeout: Option<Duration>,
-}
-/// Set or explicitly unset a variable before passing Environment to Command.
-/// Windows folds names, so a later "Path" entry could otherwise mask "PATH".
-pub(crate) fn set_env_value(env: &mut Environment, key: &str, value: impl Into<Option<String>>) {
-    #[cfg(windows)]
-    env.retain(|name, _| !name.eq_ignore_ascii_case(key));
-    env.insert(key.to_owned(), value.into());
 }
 /// A missing home must never turn a user-level path into a workspace path.
 pub(crate) fn home(env: &Environment) -> Result<PathBuf> {

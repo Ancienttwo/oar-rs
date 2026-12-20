@@ -5,6 +5,9 @@ probe its [`Installation`] and inspect [`Runtime::session_capabilities`]
 before opening a [`Session`]. Build custom integrations with
 [`RuntimeBackend`], [`SessionAdapter`] and [`SessionKernel`].
 
+Use [`local::Pool`] for a managed pool of local CLI agents, or [`text::Client`]
+to own each restricted connection directly. Both work without the full SDK.
+
 ## An offline turn
 
 ```rust

@@ -37,17 +37,22 @@ jobs:
         with:
           cache-bin: false
       - run: cargo +stable fmt --all --check
-      - name: Check the text client dependency tree
+      - name: Check the local and text client dependency trees
         shell: bash
         run: |
-          cargo +stable tree --locked --no-default-features --features text --edges normal,build --prefix none --color never > "$RUNNER_TEMP/text-deps.txt"
-          if grep -E '^(axum|clap|reqwest|rusqlite|serde_yaml_ng|tokio-tungstenite|vt100) ' "$RUNNER_TEMP/text-deps.txt"; then
-            echo "An SDK dependency was enabled by the text feature."
-            exit 1
-          fi
+          for feature in text local; do
+            cargo +stable tree --locked --no-default-features --features "$feature" --edges normal,build --prefix none --color never > "$RUNNER_TEMP/$feature-deps.txt"
+            if grep -E '^(axum|clap|reqwest|rusqlite|serde_yaml_ng|tokio-tungstenite|vt100) ' "$RUNNER_TEMP/$feature-deps.txt"; then
+              echo "An SDK dependency was enabled by the $feature feature."
+              exit 1
+            fi
+          done
       - run: cargo +stable clippy --locked --no-default-features --features text --all-targets -- -D warnings
       - run: cargo +stable test --locked --no-default-features --features text --lib --test text_clients
       - run: cargo +stable test --locked --no-default-features --features text --doc
+      - run: cargo +stable clippy --locked --no-default-features --features local --all-targets -- -D warnings
+      - run: cargo +stable test --locked --no-default-features --features local --lib --test local_agents
+      - run: cargo +stable test --locked --no-default-features --features local --doc
       - run: cargo +stable clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo +stable test --locked --lib
       - run: cargo +stable test --locked --all-features --all-targets
@@ -64,6 +69,7 @@ jobs:
       - run: rustup toolchain install 1.88.0 --profile minimal
       - run: cargo +1.88.0 check --locked --no-default-features --lib
       - run: cargo +1.88.0 check --locked --no-default-features --features text --lib
+      - run: cargo +1.88.0 check --locked --no-default-features --features local --lib
       - run: cargo +1.88.0 check --locked --all-targets --all-features
 
   licenses:

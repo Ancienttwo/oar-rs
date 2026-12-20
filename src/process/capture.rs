@@ -34,7 +34,7 @@ impl Launch {
                 #[cfg(feature = "sdk")]
                 code: status.code(),
                 stdout: self.redactor.diagnostic(&String::from_utf8_lossy(&stdout)),
-                #[cfg(feature = "sdk")]
+                #[cfg(feature = "local")]
                 stderr: self.redactor.diagnostic(&String::from_utf8_lossy(&_stderr)),
             }),
             Ok((status, None)) => Err(Error::protocol(format!(
@@ -82,6 +82,6 @@ pub(crate) struct Output {
     #[cfg(feature = "sdk")]
     pub code: Option<i32>,
     pub stdout: String,
-    #[cfg(feature = "sdk")]
+    #[cfg(feature = "local")]
     pub stderr: String,
 }

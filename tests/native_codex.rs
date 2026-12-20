@@ -17,6 +17,9 @@ type Calls = Arc<Mutex<Vec<Value>>>;
 async fn generate(State(calls): State<Calls>, body: axum::body::Bytes) -> impl IntoResponse {
     let request: Value = serde_json::from_slice(&body).expect("uncompressed Responses request");
     native::pace(&request).await;
+    let image = request["input"]
+        .to_string()
+        .contains("oar-offline-image-marker");
     let echo = native::requests_echo(&request);
     let approval = request["input"].to_string().contains("oar-marker-approval")
         && request["input"]
@@ -44,6 +47,27 @@ async fn generate(State(calls): State<Calls>, body: axum::body::Bytes) -> impl I
         "response.created",
         json!({"response":{"id":response_id,"object":"response","status":"in_progress","output":[]}}),
     );
+    if image {
+        // Synthetic bytes exercise app-server routing. No image service is contacted.
+        let item = json!({"type":"image_generation_call","id":"ig_local", "status":"completed",
+            "result":"b2Fy","revised_prompt":"offline marker"});
+        event(
+            "response.output_item.added",
+            json!({"output_index":0,"item":{
+                "type":"image_generation_call","id":"ig_local","status":"in_progress","result":""
+            }}),
+        );
+        event(
+            "response.output_item.done",
+            json!({"output_index":0,"item":item}),
+        );
+        event(
+            "response.completed",
+            json!({"response":{"id":response_id,"object":"response",
+            "status":"completed","output":[item]}}),
+        );
+        return ([(CONTENT_TYPE, "text/event-stream")], out);
+    }
     if echo || approval {
         let item = if approval {
             let args = json!({"cmd":"touch oar-approved-marker","sandbox_permissions":"require_escalated","justification":"create a test marker"});
@@ -427,5 +451,37 @@ async fn text_client_streams_two_unrelated_read_only_threads() {
     );
     assert!(calls[0].to_string().contains("Reply in text only."));
     assert!(!calls[1]["input"].to_string().contains("offline reply 1"));
+    server.abort();
+}
+#[tokio::test]
+#[ignore = "set OAR_TEST_CODEX_BIN for an installed native Codex app-server"]
+async fn separate_image_worker_reads_a_loopback_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let (base, calls, server) = provider(dir.path()).await;
+    let isolated = native::isolated_options(&codex_command(dir.path(), &base));
+    let mut target = local::Target::new(
+        local::Agent::Codex,
+        isolated.env["OAR_CODEX_BIN"].as_ref().unwrap(),
+    );
+    target.env = isolated.env;
+    let pool = local::Pool::default();
+    let request = local::ImageRequest {
+        cwd: dir.path(),
+        text: "oar-offline-image-marker",
+        model: Some("gpt-5.4"),
+        service_name: Some("oar_test"),
+        timeout: std::time::Duration::from_secs(15),
+    };
+    let result = pool.codex_image(&target, request).await.unwrap();
+    let calls = calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert!(
+        result.base64.as_deref() == Some("b2Fy")
+            || result.saved_path.as_ref().is_some_and(|p| p.is_file()),
+        "saved path {:?}, text {:?}",
+        result.saved_path,
+        result.message
+    );
+    assert_eq!(pool.status(local::Agent::Codex).idle, 0);
     server.abort();
 }

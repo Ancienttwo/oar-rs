@@ -36,7 +36,7 @@ mod claude;
 mod codex;
 pub use acp::{Acp, AcpSession};
 pub use claude::Claude;
-pub use codex::{Codex, CodexPrompt};
+pub use codex::{Codex, Prompt, Prompt as CodexPrompt};
 
 /// The executable is run directly, never through an interactive shell.
 #[derive(Clone)]
@@ -80,6 +80,11 @@ pub struct Client<P> {
 }
 
 impl<P> Client<P> {
+    #[cfg(feature = "local")]
+    pub(crate) fn diagnostic(&self, message: &str) -> String {
+        self.peer.redactor.diagnostic(message)
+    }
+
     pub fn is_alive(&self) -> bool {
         self.peer.wire.is_alive()
     }

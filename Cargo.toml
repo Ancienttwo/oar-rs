@@ -34,18 +34,19 @@ required-features = ["sdk"]
 
 [features]
 default = ["sdk"]
-# Record types, diagnostics and redaction remain available without either feature.
+# Record types, diagnostics and redaction remain available without any features.
 text = [
     "dep:futures-util", "dep:nix", "dep:process-wrap", "dep:tokio",
     "dep:tokio-util", "dep:uuid",
 ]
+local = ["text", "dep:tempfile"]
 sdk = [
-    "text", "tokio/full", "uuid/v7", "uuid/serde", "nix/term", "nix/user",
+    "local", "tokio/full", "uuid/v7", "uuid/serde", "nix/term", "nix/user",
     # Build the vendored agent catalog only for the full SDK.
     "dep:percent-encoding", "dep:serde_json",
     "dep:aes-gcm", "dep:async-trait", "dep:axum", "dep:base64", "dep:chrono", "dep:clap",
     "dep:getrandom", "dep:iana-time-zone", "dep:indexmap", "dep:reqwest", "dep:rpassword",
-    "dep:semver", "dep:serde_yaml_ng", "dep:sha2", "dep:subtle", "dep:tempfile",
+    "dep:semver", "dep:serde_yaml_ng", "dep:sha2", "dep:subtle",
     "dep:tokio-tungstenite", "dep:vt100", "dep:which", "dep:zeroize",
 ]
 dsh-sqlite = ["sdk", "dep:rusqlite"]
@@ -71,7 +72,7 @@ semver = { version = "1", optional = true }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 serde_with = { version = "3", features = ["macros"] }
-tempfile = { version = "3", optional = true }
+tempfile = { version = "3.10", optional = true }
 thiserror = "2"
 tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"], optional = true }
 tokio-util = { version = "0.7", features = ["codec", "rt"], optional = true }
@@ -110,6 +111,10 @@ debug = 1
 [[example]]
 name = "codex_open"
 required-features = ["sdk"]
+
+[[example]]
+name = "local"
+required-features = ["local"]
 
 [[example]]
 name = "offline"
@@ -340,6 +345,10 @@ required-features = ["sdk"]
 [[test]]
 name = "stream_replay"
 required-features = ["sdk"]
+
+[[test]]
+name = "local_agents"
+required-features = ["local"]
 
 [[test]]
 name = "text_clients"

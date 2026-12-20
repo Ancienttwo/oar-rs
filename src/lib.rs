@@ -5,6 +5,10 @@
     doc = "Open Agent Runtime. See [`text`] for the restricted stdio clients."
 )]
 #![cfg_attr(
+    all(feature = "local", not(feature = "sdk")),
+    doc = "Use [`local`] for managed CLI profiles, discovery and process pooling."
+)]
+#![cfg_attr(
     not(feature = "text"),
     doc = "Open Agent Runtime record contracts, errors and redaction."
 )]
@@ -17,8 +21,10 @@ pub use error::{Error, ModelConfirmationError, Result, RuntimeDiagnostic};
 mod provider_errors;
 pub use provider_errors::*;
 
-#[cfg(all(feature = "text", any(feature = "sdk", windows, test)))]
+#[cfg(all(feature = "text", any(feature = "local", windows, test)))]
 mod executable;
+#[cfg(feature = "local")]
+pub mod local;
 #[cfg(feature = "text")]
 mod process;
 mod redaction;

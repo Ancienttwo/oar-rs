@@ -77,6 +77,25 @@ Codex 和 Muse 的显式审批策略优先于 `native_permissions = Some("inheri
 
 传入在取消时完成的 future，不需要外部取消时使用 `std::future::pending()`。超时、丢弃进行中的请求或取消都会停用这个进程。用 `close().await` 等待清理完成。客户端无法限制厂商程序和插件自行执行的操作，请使用可信程序，必要时增加操作系统沙箱。
 
+## 本机代理池
+
+桌面宿主可以设置 `default-features = false, features = ["local"]`。它包含 `text`，另引入 `tempfile`。默认的 `sdk` 包含两者。请锁定带有 [oar::local](../src/local/mod.rs) 的 Git 提交并提交锁文件，用 `cargo tree -e features -i oar` 检查实际启用的功能。
+
+| 接口 | 行为 |
+| --- | --- |
+| `SearchPath::new(&env).find(agent)` | 搜索绝对目录和常见安装位置，不执行程序。用 `Target` 指定选定程序的绝对路径和子进程环境。 |
+| `Pool::inspect` 和 `Pool::probe` | 根据本地状态提示是否需要登录，或打开临时 ACP 会话。不验证订阅是否有效。 |
+| `Pool::models` | 读取 Codex 模型目录或 ACP 会话元数据，支持分组模型和推理强度。Claude 不提供模型列表。 |
+| `Pool::warm` 和 `Pool::complete` | 预热并复用匹配的进程。每个入口独立按先来先服务排队。用 `set_max_parallel` 调整并发。取消或丢弃回合后会回收相应进程。 |
+| `Pool::reset` 和 `Pool::shutdown` | 重置会取消所选入口排队中和运行中的回合。关闭还会中断检测和模型查询，在清理完成或超时前拒绝新请求。 |
+| `run_command` | 用明确的参数执行维护命令，关闭标准输入，限制诊断输出。可指定需要停下的交互提示。升级策略由宿主决定。 |
+
+不带参数运行[示例](../examples/local.rs)可查看 23 个入口。Claude Code 使用 stream-json，Codex 使用 app-server，其余 21 个入口使用 ACP。这组入口用于文本请求，标识符独立于完整 SDK 的运行时注册表。外部厂商程序可能有各自的运行环境要求。
+
+不同用户和信任域使用独立的池。复用时校验可执行文件路径和显式环境变量。继承的环境变化或同路径替换程序后，请重置对应入口。ACP 每次新建会话，Codex 每次新建只读线程。Claude 默认每个进程只处理一次请求，增大 `claude_turns` 会让相同模型、相同系统提示的请求共享历史。退出 Tokio 运行时前调用 `shutdown`。
+
+`Pool::codex_image` 是独立的生图操作。它启动一次性 Codex 进程，保留内置工具，允许写入指定的输出工作区，不会借用文本进程。宿主负责解码图片或校验返回的文件路径。实际可用性取决于 Codex 版本和账号。
+
 ## 运行时与权限
 
 默认注册表包含 14 个运行时，另有 8 个社区运行时。Cursor、DSH 和 Pi Durable 需要宿主提供实现或配置。完整列表见[运行时说明](guide.md#runtime-integrations)。
@@ -111,6 +130,7 @@ Rust 库和命令行工具的构建、启动都不需要 Node.js。发布包不�
 ```sh
 cargo test --locked --test standalone
 cargo test --locked --no-default-features --features text
+cargo test --locked --no-default-features --features local
 cargo test --locked --all-features --all-targets
 cargo test --locked --doc
 ```

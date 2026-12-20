@@ -85,6 +85,25 @@ The default `sdk` feature includes `text` and the full CLI. For [a text-only dep
 
 Pass a future that resolves on cancellation or `std::future::pending()` for no external signal. Timeouts, dropped prompts and cancellation retire the process. Call `close().await` to wait for cleanup. Executables and their own plugins can act outside the client protocol. Use trusted binaries and an OS sandbox where required.
 
+## Managed local agents
+
+For a desktop host, set `default-features = false, features = ["local"]`. This includes `text` and adds `tempfile`. The default `sdk` feature includes both. Pin a Git revision containing [oar::local](../src/local/mod.rs) and commit the lockfile. Run `cargo tree -e features -i oar` to check feature unification.
+
+| Operation | Behavior |
+| --- | --- |
+| `SearchPath::new(&env).find(agent)` | Searches absolute directories and installer locations without launching a CLI. A `Target` takes the selected absolute file and a child environment overlay. |
+| `Pool::inspect` and `Pool::probe` | Return local login hints or open a disposable ACP session. A hint cannot verify whether a subscription is active. |
+| `Pool::models` | Reads the Codex catalog or ACP session metadata, including grouped model choices and effort levels. Claude has no model listing. |
+| `Pool::warm` and `Pool::complete` | Reuse matching workers. Each profile has its own FIFO queue. Change capacity with `set_max_parallel`. A dropped or cancelled turn retires its worker. |
+| `Pool::reset` and `Pool::shutdown` | Reset cancels matching queued and running turns. Shutdown also interrupts discovery and model reads and rejects new work until the drain finishes or times out. |
+| `run_command` | Runs explicit maintenance arguments with closed stdin, bounded diagnostics and an optional stop marker. The host owns the update policy. |
+
+The [example](../examples/local.rs) lists all 23 profiles when run without arguments. Claude Code uses stream-json and Codex uses app-server. The other 21 profiles use ACP. These profiles cover text requests only and have their own identifiers, independent of the SDK runtime registry. Some external CLIs have their own runtime requirements.
+
+Use a separate pool for each trust domain. Matching includes the executable and explicit environment. Reset after changing inherited variables or replacing a CLI at the same path. ACP uses a new session per prompt. Codex uses a fresh read-only thread. Claude defaults to one turn per process. Increasing `claude_turns` lets requests with the same model and instructions share conversation history. Call `shutdown` before dropping the Tokio runtime.
+
+`Pool::codex_image` is an explicit, separate operation. It starts a disposable Codex process with built-in tools and workspace write access to the supplied output directory. It never borrows a text worker. The host decodes inline image data or verifies a returned path before using it. Support depends on the installed Codex version and account.
+
 ## Runtime integrations
 
 Building the crate and running the Rust library or CLI requires no Node.js installation. OAR starts vendor executables or calls host-provided Rust implementations. The crate contains no JavaScript SDK or embedded JavaScript. An external vendor CLI or its installer can have its own prerequisites, including npm. Check the vendor distribution before use.
@@ -135,6 +154,7 @@ The repository tests use the Rust implementation, upstream recordings, isolated 
 cargo fmt --all --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --no-default-features --features text
+cargo test --locked --no-default-features --features local
 cargo test --locked --all-features --all-targets
 cargo test --locked --all-features --doc
 cargo doc --locked --all-features --no-deps

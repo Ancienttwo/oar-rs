@@ -1,9 +1,8 @@
 //! Resolve explicit commands and absolute PATH entries for probes and Windows shims.
 use crate::Environment;
-use std::{
-    ffi::OsString,
-    path::{Path, PathBuf},
-};
+use std::ffi::OsString;
+#[cfg(any(feature = "sdk", windows, test))]
+use std::path::{Path, PathBuf};
 
 pub(crate) fn env_value(env: &Environment, key: &str) -> Option<OsString> {
     #[cfg(windows)]
@@ -18,6 +17,16 @@ pub(crate) fn env_value(env: &Environment, key: &str) -> Option<OsString> {
         None => std::env::var_os(key),
     }
 }
+
+#[cfg(feature = "local")]
+/// Set or explicitly unset a variable before passing Environment to Command.
+/// Windows folds names, so a later "Path" entry could otherwise mask "PATH".
+pub(crate) fn set_env_value(env: &mut Environment, key: &str, value: impl Into<Option<String>>) {
+    #[cfg(windows)]
+    env.retain(|name, _| !name.eq_ignore_ascii_case(key));
+    env.insert(key.to_owned(), value.into());
+}
+#[cfg(any(feature = "sdk", windows, test))]
 pub(crate) fn search_path(env: &Environment) -> Option<OsString> {
     let paths = env_value(env, "PATH")?;
     // An empty PATH entry also names the current directory on POSIX.
@@ -27,9 +36,11 @@ pub(crate) fn search_path(env: &Environment) -> Option<OsString> {
     dirs.peek()?;
     std::env::join_paths(dirs).ok()
 }
+#[cfg(any(feature = "sdk", windows, test))]
 pub(crate) fn bare(program: &Path) -> bool {
     program.file_name() == Some(program.as_os_str())
 }
+#[cfg(any(feature = "sdk", windows, test))]
 pub(crate) fn resolve_bin(program: &Path, env: &Environment) -> Option<PathBuf> {
     let paths = if program.is_absolute() {
         OsString::new()

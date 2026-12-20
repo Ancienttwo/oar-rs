@@ -159,6 +159,12 @@ oar = { git = "https://github.com/botiverse/oar-rs.git", branch = "main", defaul
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
+For managed discovery, model selection and a FIFO pool of warm processes, change the feature to [`local`](docs/guide.md#managed-local-agents). It covers 23 CLI profiles and adds `tempfile` to the text client. [Run the example](examples/local.rs) without arguments to list the profiles.
+
+```sh
+cargo run --locked --no-default-features --features local --example local
+```
+
 ## CLI
 
 ```sh

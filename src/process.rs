@@ -30,12 +30,12 @@ use windows_job::Child;
 mod windows_shim;
 
 #[cfg(any(
-    feature = "sdk",
+    feature = "local",
     all(unix, not(target_os = "linux")),
     all(test, windows)
 ))]
 mod capture;
-#[cfg(feature = "sdk")]
+#[cfg(feature = "local")]
 pub(crate) use capture::wait_with_pipes;
 const ERROR_TAIL: usize = 8192;
 const FRAME_LIMIT: usize = 64 * 1024 * 1024;
@@ -533,22 +533,29 @@ impl Process {
 
 /// Installer output is diagnostic. Keep draining after reaching the limit so
 /// verbose package managers can finish and still report their final error.
-#[cfg(feature = "sdk")]
+#[cfg(feature = "local")]
 pub(crate) struct IsolatedOutput {
     pub code: Option<i32>,
     pub timed_out: bool,
     pub output: String,
 }
 #[derive(Default)]
-#[cfg(feature = "sdk")]
+#[cfg(feature = "local")]
 struct InstallerTail {
     bytes: std::collections::VecDeque<u8>,
     partial: bool,
     complete: bool,
 }
-#[cfg(feature = "sdk")]
+#[cfg(feature = "local")]
 type OutputObserver<'a> = &'a (dyn Fn(bool, &str) -> bool + Sync);
-#[cfg(feature = "sdk")]
+#[cfg(feature = "local")]
+#[derive(Default)]
+pub(crate) struct OutputControl<'a> {
+    pub observer: Option<OutputObserver<'a>>,
+    pub stop_on: Option<&'a [u8]>,
+    pub stopped: CancellationToken,
+}
+#[cfg(feature = "local")]
 impl InstallerTail {
     const CAP: usize = 1024 * 1024;
     fn push(&mut self, bytes: &[u8]) {
@@ -563,8 +570,10 @@ impl InstallerTail {
         &mut self,
         mut reader: impl AsyncRead + Unpin,
         stderr: bool,
-        observer: Option<OutputObserver<'_>>,
+        control: &OutputControl<'_>,
     ) -> Result<()> {
+        let observer = control.observer;
+        let mut overlap = Vec::new();
         let mut buf = vec![0; 8192];
         let mut line = Vec::new();
         let mut overlong = false;
@@ -580,6 +589,15 @@ impl InstallerTail {
                 }
                 self.complete = true;
                 return Ok(());
+            }
+            // An interactive prompt can be split across reads and may
+            // have no newline. Never splice stdout and stderr together.
+            if let Some(marker) = control.stop_on.filter(|s| !s.is_empty()) {
+                overlap.extend_from_slice(&buf[..n]);
+                if overlap.windows(marker.len()).any(|bytes| bytes == marker) {
+                    control.stopped.cancel();
+                }
+                overlap.drain(..overlap.len().saturating_sub(marker.len() - 1));
             }
             let Some(observe) = observer else {
                 self.push(&buf[..n]);
@@ -627,8 +645,9 @@ impl InstallerTail {
         redactor.diagnostic(&String::from_utf8_lossy(bytes))
     }
 }
-#[cfg(feature = "sdk")]
+#[cfg(feature = "local")]
 impl Launch {
+    #[cfg(feature = "sdk")]
     pub async fn isolated(
         &self,
         input: Option<std::fs::File>,
@@ -639,6 +658,7 @@ impl Launch {
         self.isolated_observed(input, limit, label, total, None)
             .await
     }
+    #[cfg(feature = "sdk")]
     pub async fn isolated_observed(
         &self,
         input: Option<std::fs::File>,
@@ -647,30 +667,48 @@ impl Launch {
         total: Duration,
         observer: Option<OutputObserver<'_>>,
     ) -> Result<IsolatedOutput> {
+        let control = OutputControl {
+            observer,
+            ..OutputControl::default()
+        };
+        self.isolated_controlled(input, limit, label, total, &control)
+            .await
+    }
+
+    pub(crate) async fn isolated_controlled(
+        &self,
+        input: Option<std::fs::File>,
+        limit: Duration,
+        label: &str,
+        total: Duration,
+        control: &OutputControl<'_>,
+    ) -> Result<IsolatedOutput> {
         let mut command = self.command()?;
         command.stdin(input.map_or_else(Stdio::null, Stdio::from));
         let (mut child, mut group) = self.spawn_command(command)?;
         let stdout = child.stdout.take().unwrap();
         let stderr = child.stderr.take().unwrap();
         let wait = async {
-            let code = match timeout(limit, child.wait()).await {
-                Ok(status) => (status?.code(), false),
-                Err(_) => {
-                    group.kill();
-                    let _ = child.start_kill();
-                    let _ = timeout(Duration::from_secs(2), child.wait()).await;
-                    (None, true)
+            let (code, timed_out) = tokio::select! {
+                _ = control.stopped.cancelled() => (None, false),
+                result = timeout(limit, child.wait()) => match result {
+                    Ok(status) => (status?.code(), false),
+                    Err(_) => (None, true),
                 }
             };
             group.kill();
-            Ok::<_, Error>(code)
+            if timed_out || control.stopped.is_cancelled() {
+                let _ = child.start_kill();
+                let _ = timeout(Duration::from_secs(2), child.wait()).await;
+            }
+            Ok::<_, Error>((code, timed_out))
         };
         let mut out = InstallerTail::default();
         let mut err = InstallerTail::default();
         let pipes = async {
             tokio::try_join!(
-                out.collect(stdout, false, observer),
-                err.collect(stderr, true, observer)
+                out.collect(stdout, false, control),
+                err.collect(stderr, true, control)
             )
         };
         let ((code, timed_out), drained) = wait_with_pipes(wait, pipes).await?;
