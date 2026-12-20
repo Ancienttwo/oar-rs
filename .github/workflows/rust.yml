@@ -42,7 +42,7 @@ jobs:
         run: |
           for feature in text local; do
             cargo +stable tree --locked --no-default-features --features "$feature" --edges normal,build --prefix none --color never > "$RUNNER_TEMP/$feature-deps.txt"
-            if grep -E '^(axum|clap|reqwest|rusqlite|serde_yaml_ng|tokio-tungstenite|vt100) ' "$RUNNER_TEMP/$feature-deps.txt"; then
+            if grep -E '^(axum|clap|reqwest|rusqlite|serde_with|serde_with_macros|serde_yaml_ng|tokio-tungstenite|vt100) ' "$RUNNER_TEMP/$feature-deps.txt"; then
               echo "An SDK dependency was enabled by the $feature feature."
               exit 1
             fi

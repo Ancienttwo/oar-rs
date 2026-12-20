@@ -3,7 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use serde_with::skip_serializing_none;
 use std::{
     collections::BTreeMap,
     ops::{Add, Deref, Sub},
@@ -66,7 +65,6 @@ pub enum RequestDirection {
     ToApp,
 }
 
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -76,15 +74,20 @@ pub enum RequestDirection {
 pub enum TurnOutcome {
     Completed {
         #[serde(default, deserialize_with = "present")]
+        #[serde(skip_serializing_if = "Option::is_none")]
         structured_output: Option<Value>,
     },
     Aborted,
     Failed {
         failure: FailureClass,
         reason: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         status: Option<u16>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         credential: Option<CredentialProblem>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         resets_at: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         rate_limit_type: Option<String>,
     },
 }
@@ -122,14 +125,16 @@ pub struct ContextUsage {
     #[serde(serialize_with = "optional_number")]
     pub percent: Option<f64>,
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenTotals {
     pub input: i64,
     pub output: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_read: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_write: Option<i64>,
 }
 impl Add for TokenTotals {
@@ -163,21 +168,25 @@ impl Sub for TokenTotals {
         }
     }
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CacheWriteByTtl {
     #[serde(rename = "5m")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub five_minutes: Option<i64>,
     #[serde(rename = "1h")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub one_hour: Option<i64>,
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageReport {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<ContextUsage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tokens: Option<TokenTotals>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub total: Option<TokenTotals>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_write_by_ttl: Option<CacheWriteByTtl>,
 }
 
@@ -199,41 +208,45 @@ pub enum ToolOutputPart {
     Image { media_type: String, data: String },
     Other { value: Value },
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileChange {
     pub path: String,
     pub kind: ChangeKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub move_to: Option<String>,
 }
 
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GoalSnapshot {
     pub objective: String,
     pub status: String,
     #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub token_budget: Option<Option<i64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tokens_used: Option<i64>,
     #[serde(serialize_with = "optional_number")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub time_used_seconds: Option<f64>,
     #[serde(serialize_with = "optional_number")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<f64>,
     #[serde(serialize_with = "optional_number")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<f64>,
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GoalSetOptions {
     pub objective: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub token_budget: Option<i64>,
 }
 
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -246,13 +259,15 @@ pub enum EventBody {
         status: McpStartupStatus,
     },
     GoalChanged {
-        #[serialize_always]
         goal: Option<GoalSnapshot>,
     },
     UserMessage {
         input: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         input_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         native_message_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         turn_id: Option<String>,
         evidence: InputEvidence,
     },
@@ -262,6 +277,7 @@ pub enum EventBody {
         via: LinkKind,
     },
     TurnActive {
+        #[serde(skip_serializing_if = "Option::is_none")]
         input_id: Option<String>,
     },
     InputQueued {
@@ -269,29 +285,40 @@ pub enum EventBody {
     },
     InputDropped {
         reason: InputDrop,
+        #[serde(skip_serializing_if = "Option::is_none")]
         input_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         request_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         failure: Option<FailureClass>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         message: Option<String>,
     },
     InputHandled {
         request_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         input_id: Option<String>,
     },
     TextDelta {
         text: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         message_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         phase: Option<String>,
     },
     Reasoning {
         content: ReasoningContent,
+        #[serde(skip_serializing_if = "Option::is_none")]
         message_id: Option<String>,
     },
     ToolCallStarted {
         call_id: String,
         tool: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         server: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         tool_name: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         input: Option<String>,
     },
     ToolCallInput {
@@ -304,41 +331,60 @@ pub enum EventBody {
     },
     ToolCallProgress {
         call_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         output: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         output_delta: Option<String>,
     },
     ToolCallEnded {
         call_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         content: Option<Vec<ToolOutputPart>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         result: Option<ToolResult>,
         #[serde(default, deserialize_with = "present")]
+        #[serde(skip_serializing_if = "Option::is_none")]
         exit_code: Option<Option<i32>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         file_changes: Option<Vec<FileChange>>,
         /// Pre-0.14 records. Converted by the flat event reader.
+        #[serde(skip_serializing_if = "Option::is_none")]
         output: Option<String>,
     },
     TurnEnded {
         outcome: TurnOutcome,
+        #[serde(skip_serializing_if = "Option::is_none")]
         input_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         input_ids: Option<Vec<String>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         fork_anchor: Option<String>,
     },
     CompactionStarted {
+        #[serde(skip_serializing_if = "Option::is_none")]
         compaction_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         trigger: Option<String>,
     },
     CompactionEnded {
+        #[serde(skip_serializing_if = "Option::is_none")]
         compaction_id: Option<String>,
         outcome: CompactionResult,
+        #[serde(skip_serializing_if = "Option::is_none")]
         trigger: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         request_id: Option<String>,
     },
     Retry {
         attempt: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
         max_attempts: Option<u64>,
         #[serde(serialize_with = "optional_number")]
+        #[serde(skip_serializing_if = "Option::is_none")]
         delay_ms: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
     Usage {
@@ -348,7 +394,6 @@ pub enum EventBody {
         model: String,
     },
     Effort {
-        #[serialize_always]
         effort: Option<String>,
     },
     ServiceTier {
@@ -357,26 +402,40 @@ pub enum EventBody {
     TaskStarted {
         task_id: String,
         task_type: TaskType,
+        #[serde(skip_serializing_if = "Option::is_none")]
         native_type: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         description: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         tool_call_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         child_session_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         model: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         background: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         ambient: Option<bool>,
     },
     TaskUpdated {
         task_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         status: Option<TaskStatus>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         background: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         description: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         error: Option<String>,
     },
     TaskEnded {
         task_id: String,
         status: TaskEndStatus,
+        #[serde(skip_serializing_if = "Option::is_none")]
         output: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         summary: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         output_file: Option<String>,
     },
     AppRequestCancelled {
@@ -410,8 +469,8 @@ pub enum EventBody {
         work_started_after_cleanup_may_continue: bool,
     },
     Exited {
-        #[serialize_always]
         code: Option<i32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
 }
@@ -466,11 +525,11 @@ impl EventBody {
         }
     }
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InputImage {
     pub path: PathBuf,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub media_type: Option<String>,
 }
 impl InputImage {
@@ -481,23 +540,25 @@ impl InputImage {
         }
     }
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InputOrigin {
     pub kind: OriginKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Input {
     pub input: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub input_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<InputImage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<InputOrigin>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carries: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub admission: Option<InputAdmission>,
 }
 impl Input {
@@ -530,13 +591,14 @@ impl From<String> for Input {
     }
 }
 /// Changes to apply together between turns. Omitted fields keep their current values.
-#[skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionConfiguration {
     #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     /// None keeps the current effort. Some(None) requests an explicit reset.
     #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub effort: Option<Option<String>>,
 }
 impl SessionConfiguration {
@@ -557,7 +619,6 @@ impl SessionConfiguration {
     }
 }
 
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -574,6 +635,7 @@ pub enum RequestBody {
     GoalRead,
     GoalClear,
     Compact {
+        #[serde(skip_serializing_if = "Option::is_none")]
         settled_by: Option<SettledBy>,
     },
     Configure {
@@ -622,21 +684,23 @@ impl RequestBody {
         }
     }
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SessionCleanup {
     Completed {
+        #[serde(skip_serializing_if = "Option::is_none")]
         signalled: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         foreign: Option<u32>,
     },
     Failed {
         reason: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         signalled: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         foreign: Option<u32>,
     },
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -657,22 +721,26 @@ pub enum ResponseBody {
     },
     Accepted {
         #[serde(default, deserialize_with = "present")]
+        #[serde(skip_serializing_if = "Option::is_none")]
         native: Option<Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         queued: Option<QueueOwner>,
     },
     Rejected {
         code: RejectionCode,
         reason: String,
         #[serde(default, deserialize_with = "present")]
+        #[serde(skip_serializing_if = "Option::is_none")]
         native: Option<Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         failure: Option<FailureClass>,
     },
     Answered {
         native: Value,
     },
     Exited {
-        #[serialize_always]
         code: Option<i32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
 }
@@ -698,10 +766,10 @@ impl ResponseBody {
         }
     }
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FrameBody {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub response_to: Option<String>,
     #[serde(rename = "type")]
     pub ty: String,
@@ -721,12 +789,12 @@ impl FrameBody {
         }
     }
 }
-#[skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordEnvelope {
     pub session_id: String,
     pub agent_path: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub span_id: Option<String>,
     pub seq: i64,
     pub received_at: i64,
@@ -852,5 +920,58 @@ pub(crate) fn optional_number<S: serde::Serializer>(
         }
         Some(v) => s.serialize_f64(*v),
         None => s.serialize_none(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn nullable_fields_survive_when_optional_fields_are_omitted() {
+        for (event, expected) in [
+            (
+                EventBody::text("hi"),
+                json!({"kind":"text_delta","text":"hi"}),
+            ),
+            (
+                EventBody::GoalChanged { goal: None },
+                json!({"kind":"goal_changed","goal":null}),
+            ),
+            (
+                EventBody::Effort { effort: None },
+                json!({"kind":"effort","effort":null}),
+            ),
+            (
+                EventBody::Exited {
+                    code: None,
+                    reason: None,
+                },
+                json!({"kind":"exited","code":null}),
+            ),
+        ] {
+            assert_eq!(serde_json::to_value(&event).unwrap(), expected);
+            assert_eq!(
+                serde_json::from_value::<EventBody>(expected).unwrap(),
+                event
+            );
+        }
+        let response = ResponseBody::Exited {
+            code: None,
+            reason: None,
+        };
+        assert_eq!(
+            serde_json::to_value(response).unwrap(),
+            json!({"kind":"exited","code":null})
+        );
+    }
+
+    #[test]
+    fn missing_and_explicitly_cleared_session_fields_are_distinct() {
+        for value in [json!({}), json!({"effort":null}), json!({"effort":"high"})] {
+            let config: SessionConfiguration = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(serde_json::to_value(config).unwrap(), value);
+        }
     }
 }

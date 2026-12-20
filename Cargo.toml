@@ -46,7 +46,7 @@ sdk = [
     "dep:percent-encoding", "dep:serde_json",
     "dep:aes-gcm", "dep:async-trait", "dep:axum", "dep:base64", "dep:chrono", "dep:clap",
     "dep:getrandom", "dep:iana-time-zone", "dep:indexmap", "dep:reqwest", "dep:rpassword",
-    "dep:serde_yaml_ng", "dep:sha2", "dep:subtle",
+    "dep:serde_with", "dep:serde_yaml_ng", "dep:sha2", "dep:subtle",
     "dep:tokio-tungstenite", "dep:vt100", "dep:which", "dep:zeroize",
 ]
 dsh-sqlite = ["sdk", "dep:rusqlite"]
@@ -71,7 +71,7 @@ regex = "1"
 semver = { version = "1", optional = true }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
-serde_with = { version = "3", features = ["macros"] }
+serde_with = { version = "3", default-features = false, features = ["macros"], optional = true }
 tempfile = { version = "3.10", optional = true }
 thiserror = "2"
 tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"], optional = true }
