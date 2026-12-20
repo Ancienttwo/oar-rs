@@ -11,7 +11,7 @@ use std::{collections::BTreeMap, sync::LazyLock};
 
 /// The crate version follows the matching OAR SDK release.
 pub const UPSTREAM_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const UPSTREAM_COMMIT: &str = "ed89808122f61d3ad72973c1771382b97d15dfb7";
+pub const UPSTREAM_COMMIT: &str = "88c59607b9ae432a57263e7167e259f1a234696d";
 pub const SUGGESTED_VERSIONS_URL: &str = "https://raw.githubusercontent.com/botiverse/oar/main/packages/oar/assets/suggested-versions.json";
 #[skip_serializing_none]
 #[derive(Debug, Clone, Serialize, Deserialize)]

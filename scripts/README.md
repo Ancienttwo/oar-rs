@@ -9,7 +9,7 @@ Use Node.js 24, Rust with rustfmt and esbuild (tested with 0.28.2). Run the foll
 ```sh
 mkdir -p .work/upstream
 git -C .work/upstream init
-git -C .work/upstream fetch --depth=1 https://github.com/botiverse/oar.git ed89808122f61d3ad72973c1771382b97d15dfb7
+git -C .work/upstream fetch --depth=1 https://github.com/botiverse/oar.git 88c59607b9ae432a57263e7167e259f1a234696d
 git -C .work/upstream checkout --detach FETCH_HEAD
 node scripts/verify-upstream.mjs
 npm install --ignore-scripts --omit=optional --prefix .work/reference @botiverse/oar@0.155.4
