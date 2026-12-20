@@ -1,7 +1,7 @@
 # OAR for Rust
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/botiverse/oar/82dde9bfbe4e6833085e49cfcde9e8f3e387084f/assets/logo.png" alt="OAR logo" width="120">
+  <img src="https://raw.githubusercontent.com/botiverse/oar/5b2abec5bc226c8660e2b4a377a5a51922b688a2/assets/logo.png" alt="OAR logo" width="120">
 </div>
 
 **Open Agent Runtime** gives Rust applications one interface for coding agents. Start a session, stream text and tool calls, steer a running turn, and resume the conversation later. Switch agents by changing the runtime ID.
@@ -14,26 +14,26 @@ These 14 agents are in `default_runtimes()`. Select an icon for the agent's prot
 
 <table>
   <tr>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/antigravity.md"><img src="assets/upstream/brands/antigravity.svg" width="32" height="32" alt=""><br>Antigravity</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/bottega.md"><img src="assets/upstream/brands/bottega.svg" width="32" height="32" alt=""><br>Bottega</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/claude.md"><img src="assets/upstream/brands/claude.svg" width="32" height="32" alt=""><br>Claude Code</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/codebuddy.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/codebuddy-on-dark.svg"><img src="assets/upstream/brands/codebuddy-on-light.svg" width="32" height="32" alt=""></picture><br>CodeBuddy Code</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/codex.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/codex-on-dark.svg"><img src="assets/upstream/brands/codex-on-light.svg" width="32" height="32" alt=""></picture><br>Codex</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/devin.md"><img src="assets/upstream/brands/devin.svg" width="32" height="32" alt=""><br>Devin</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/factory.md"><img src="assets/upstream/brands/factory.svg" width="32" height="32" alt=""><br>Factory Droid</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/antigravity.md"><img src="assets/upstream/brands/antigravity.svg" width="32" height="32" alt=""><br>Antigravity</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/bottega.md"><img src="assets/upstream/brands/bottega.svg" width="32" height="32" alt=""><br>Bottega</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/claude.md"><img src="assets/upstream/brands/claude.svg" width="32" height="32" alt=""><br>Claude Code</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/codebuddy.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/codebuddy-on-dark.svg"><img src="assets/upstream/brands/codebuddy-on-light.svg" width="32" height="32" alt=""></picture><br>CodeBuddy Code</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/codex.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/codex-on-dark.svg"><img src="assets/upstream/brands/codex-on-light.svg" width="32" height="32" alt=""></picture><br>Codex</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/devin.md"><img src="assets/upstream/brands/devin.svg" width="32" height="32" alt=""><br>Devin</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/factory.md"><img src="assets/upstream/brands/factory.svg" width="32" height="32" alt=""><br>Factory Droid</a></td>
   </tr>
   <tr>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/grok.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/grok-on-dark.svg"><img src="assets/upstream/brands/grok-on-light.svg" width="32" height="32" alt=""></picture><br>Grok Build</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/kimi.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/kimi-on-dark.svg"><img src="assets/upstream/brands/kimi-on-light.svg" width="32" height="32" alt=""></picture><br>Kimi Code</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/muse.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/muse-on-dark.svg"><img src="assets/upstream/brands/muse-on-light.svg" width="32" height="32" alt=""></picture><br>Muse Code</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/opencode.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/opencode-on-dark.svg"><img src="assets/upstream/brands/opencode-on-light.svg" width="32" height="32" alt=""></picture><br>OpenCode</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/pi.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/pi-on-dark.svg"><img src="assets/upstream/brands/pi-on-light.svg" width="32" height="32" alt=""></picture><br>Pi</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/qoder.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/qoder-on-dark.svg"><img src="assets/upstream/brands/qoder-on-light.svg" width="32" height="32" alt=""></picture><br>Qoder</a></td>
-    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/qwen.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/qwen-on-dark.svg"><img src="assets/upstream/brands/qwen-on-light.svg" width="32" height="32" alt=""></picture><br>Qwen Code</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/grok.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/grok-on-dark.svg"><img src="assets/upstream/brands/grok-on-light.svg" width="32" height="32" alt=""></picture><br>Grok Build</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/kimi.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/kimi-on-dark.svg"><img src="assets/upstream/brands/kimi-on-light.svg" width="32" height="32" alt=""></picture><br>Kimi Code</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/muse.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/muse-on-dark.svg"><img src="assets/upstream/brands/muse-on-light.svg" width="32" height="32" alt=""></picture><br>Muse Code</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/opencode.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/opencode-on-dark.svg"><img src="assets/upstream/brands/opencode-on-light.svg" width="32" height="32" alt=""></picture><br>OpenCode</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/pi.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/pi-on-dark.svg"><img src="assets/upstream/brands/pi-on-light.svg" width="32" height="32" alt=""></picture><br>Pi</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/qoder.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/qoder-on-dark.svg"><img src="assets/upstream/brands/qoder-on-light.svg" width="32" height="32" alt=""></picture><br>Qoder</a></td>
+    <td align="center" width="112"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/qwen.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/qwen-on-dark.svg"><img src="assets/upstream/brands/qwen-on-light.svg" width="32" height="32" alt=""></picture><br>Qwen Code</a></td>
   </tr>
 </table>
 
-Before connecting a Muse account, read the [Contributor mode disclosure](https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/muse.md#login-logout-contributor-mode-and-account-usage). Pi uses its installed RPC client and Bottega uses an executable. See the [Rust adapter notes](docs/guide.md#runtime-integrations) for vendor SDK limitations.
+Before connecting a Muse account, read the [Contributor mode disclosure](https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/muse.md#login-logout-contributor-mode-and-account-usage). Pi uses its installed RPC client and Bottega uses an executable. See the [Rust adapter notes](docs/guide.md#runtime-integrations) for vendor SDK limitations.
 
 ### Community runtimes
 
@@ -41,16 +41,16 @@ Add these factories explicitly with your deployment and credentials.
 
 <table>
   <tr>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/bub.md"><img src="assets/upstream/brands/bub.svg" width="32" height="32" alt=""><br>Bub</a></td>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/cybion.md"><img src="assets/upstream/brands/cybion.svg" width="32" height="32" alt=""><br>Cybion</a></td>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/dim.md"><img src="assets/upstream/brands/dim.svg" width="32" height="32" alt=""><br>Dim</a></td>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/fx.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/fx-on-dark.svg"><img src="assets/upstream/brands/fx-on-light.svg" width="32" height="32" alt=""></picture><br>fx</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/bub.md"><img src="assets/upstream/brands/bub.svg" width="32" height="32" alt=""><br>Bub</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/cybion.md"><img src="assets/upstream/brands/cybion.svg" width="32" height="32" alt=""><br>Cybion</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/dim.md"><img src="assets/upstream/brands/dim.svg" width="32" height="32" alt=""><br>Dim</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/fx.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/fx-on-dark.svg"><img src="assets/upstream/brands/fx-on-light.svg" width="32" height="32" alt=""></picture><br>fx</a></td>
   </tr>
   <tr>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/minimax-code.md"><img src="assets/upstream/brands/minimax-code.svg" width="32" height="32" alt=""><br>MiniMax Code</a></td>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/morph.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/morph-on-dark.svg"><img src="assets/upstream/brands/morph-on-light.svg" width="32" height="32" alt=""></picture><br>Mister Morph</a></td>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/oi.md"><img src="assets/upstream/brands/oi.svg" width="32" height="32" alt=""><br>oi</a></td>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/vibe.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/vibe-on-dark.svg"><img src="assets/upstream/brands/vibe-on-light.svg" width="32" height="32" alt=""></picture><br>Mistral Vibe</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/minimax-code.md"><img src="assets/upstream/brands/minimax-code.svg" width="32" height="32" alt=""><br>MiniMax Code</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/morph.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/morph-on-dark.svg"><img src="assets/upstream/brands/morph-on-light.svg" width="32" height="32" alt=""></picture><br>Mister Morph</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/oi.md"><img src="assets/upstream/brands/oi.svg" width="32" height="32" alt=""><br>oi</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/vibe.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/vibe-on-dark.svg"><img src="assets/upstream/brands/vibe-on-light.svg" width="32" height="32" alt=""></picture><br>Mistral Vibe</a></td>
   </tr>
 </table>
 
@@ -60,9 +60,9 @@ These three integrations need a host implementation. Cursor requires a Rust `Cur
 
 <table>
   <tr>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/cursor.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/cursor-on-dark.svg"><img src="assets/upstream/brands/cursor-on-light.svg" width="32" height="32" alt=""></picture><br>Cursor</a></td>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/dsh.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/dsh-on-dark.svg"><img src="assets/upstream/brands/dsh-on-light.svg" width="32" height="32" alt=""></picture><br>DeepSeek Harness</a></td>
-    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/82dde9bf/docs/runtimes/pi-durable.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/pi-durable-on-dark.svg"><img src="assets/upstream/brands/pi-durable-on-light.svg" width="32" height="32" alt=""></picture><br>Pi Durable</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/cursor.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/cursor-on-dark.svg"><img src="assets/upstream/brands/cursor-on-light.svg" width="32" height="32" alt=""></picture><br>Cursor</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/dsh.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/dsh-on-dark.svg"><img src="assets/upstream/brands/dsh-on-light.svg" width="32" height="32" alt=""></picture><br>DeepSeek Harness</a></td>
+    <td align="center" width="165"><a href="https://github.com/botiverse/oar/blob/5b2abec5/docs/runtimes/pi-durable.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/upstream/brands/pi-durable-on-dark.svg"><img src="assets/upstream/brands/pi-durable-on-light.svg" width="32" height="32" alt=""></picture><br>Pi Durable</a></td>
   </tr>
 </table>
 
@@ -147,7 +147,7 @@ async fn main() -> Result<()> {
 }
 ```
 
-Query [models and capabilities](https://github.com/botiverse/oar/blob/82dde9bf/docs/spec/runtime-matrix.md), check account usage and inspect configured tools. The SDK also supports [OpenCode session listing](docs/guide.md#native-opencode-sessions) and [Codex history](docs/guide.md#native-codex-history-and-controls) without resuming a session.
+Query [models and capabilities](https://github.com/botiverse/oar/blob/5b2abec5/docs/spec/runtime-matrix.md), check account usage and inspect configured tools. The SDK also supports [OpenCode session listing](docs/guide.md#native-opencode-sessions) and [Codex history](docs/guide.md#native-codex-history-and-controls) without resuming a session.
 
 ### Text clients
 
@@ -184,6 +184,6 @@ Run `cargo test --locked --test standalone` without a JavaScript runtime. The fu
 ## Docs
 
 - [Rust SDK guide](docs/guide.md) · [Examples](examples) · [TypeScript to Rust API map](API.md)
-- [Record stream](https://github.com/botiverse/oar/blob/82dde9bf/docs/spec/record-stream.md) · [Runtime matrix](https://github.com/botiverse/oar/blob/82dde9bf/docs/spec/runtime-matrix.md) · [Upstream design](https://github.com/botiverse/oar/blob/82dde9bf/docs/design/README.md)
+- [Record stream](https://github.com/botiverse/oar/blob/5b2abec5/docs/spec/record-stream.md) · [Runtime matrix](https://github.com/botiverse/oar/blob/5b2abec5/docs/spec/runtime-matrix.md) · [Upstream design](https://github.com/botiverse/oar/blob/5b2abec5/docs/design/README.md)
 
-The crate and CLI follow [OAR v0.155.4](https://github.com/botiverse/oar/releases/tag/v0.155.4), with selected updates through [`82dde9bf`](https://github.com/botiverse/oar/commit/82dde9bfbe4e6833085e49cfcde9e8f3e387084f). [Apache-2.0](LICENSE) · [Notices](NOTICE)
+The crate and CLI follow [OAR v0.155.4](https://github.com/botiverse/oar/releases/tag/v0.155.4), with selected updates through [`5b2abec5`](https://github.com/botiverse/oar/commit/5b2abec5bc226c8660e2b4a377a5a51922b688a2). [Apache-2.0](LICENSE) · [Notices](NOTICE)
