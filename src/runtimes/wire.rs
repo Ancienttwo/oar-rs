@@ -1017,7 +1017,7 @@ impl Wire {
         let now = Some(now_ms());
         if self.options.host_approvals
             && let Some(route) = Route::parse(self.options.codec, &method)
-            && (!matches!(route, Route::Claude)
+            && (!matches!(route, Route::StreamJson)
                 || (id.is_string()
                     && params["request"].is_object()
                     && super::user_question_of(&method, &params).is_none()))
@@ -1048,7 +1048,7 @@ impl Wire {
                     && let Some(w) = weak.upgrade()
                 {
                     let body = match route {
-                        Route::Claude => result,
+                        Route::StreamJson => result,
                         _ => json!({"result":result}),
                     };
                     let _ = w.write_reply(id, body).await;

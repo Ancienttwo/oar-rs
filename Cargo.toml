@@ -290,6 +290,10 @@ name = "public_api"
 required-features = ["sdk"]
 
 [[test]]
+name = "qwen_approvals"
+required-features = ["sdk"]
+
+[[test]]
 name = "realtime"
 required-features = ["sdk"]
 
