@@ -26,20 +26,25 @@ pub use readback::context_breakdown;
 fn payload(answer: &Value) -> &Value {
     &answer["response"]["response"]
 }
+fn claude_callbacks(o: &SessionOptions) -> bool {
+    o.user_questions.is_some() || o.approvals.is_some()
+}
 fn options(runtime: &str, o: &SessionOptions, daemon: Option<String>) -> WireOptions {
     let mut opts = WireOptions::new(Codec::Stream);
     opts.stream_session = daemon;
     let claude = runtime == "claude";
+    let deny_claude_tool = claude && claude_callbacks(o);
     let qwen = runtime == "qwen";
     let explicit_approvals = o.approvals.is_some();
     opts.host_approvals = (claude || qwen) && o.approvals == Some(ApprovalPolicy::Host);
-    opts.sync_exit = opts.host_approvals;
+    opts.sync_exit = true;
     opts.reply = Arc::new(move |ty, p| {
         let response = match ty {
             "elicitation" if claude => json!({"action":"decline"}),
-            "can_use_tool" if claude => {
+            "can_use_tool" if deny_claude_tool => {
                 json!({"behavior":"deny","message":"OAR answers questions only; this session has no one to approve a tool."})
             }
+            "can_use_tool" if claude => return None,
             // Host decisions are held by the wire. Never auto-allow a
             // malformed callback that could not be presented to the host.
             "can_use_tool" if qwen && explicit_approvals => {
@@ -51,7 +56,7 @@ fn options(runtime: &str, o: &SessionOptions, daemon: Option<String>) -> WireOpt
                 set(&mut result, "updatedInput", p.get("input"));
                 result
             }
-            _ => return Some(json!({"subtype":"error","error":"unsupported app request"})),
+            _ => return None,
         };
         Some(json!({"subtype":"success","response":response}))
     });
@@ -697,7 +702,7 @@ impl SessionAdapter for Driver {
         self.session.wire.answer(id, answer).await
     }
     async fn answer_approval(&self, id: &str, decision: ApprovalDecision) -> AnswerApprovalOutcome {
-        self.session.wire.answer_approval(id, decision)
+        self.session.wire.answer_approval(id, decision).await
     }
     async fn close(&self) -> Result<Option<ResponseBody>> {
         let s = &self.session;

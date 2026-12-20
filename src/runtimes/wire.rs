@@ -1,7 +1,7 @@
 //! One reader per native subprocess. Responses are routed before waking
 //! callers, so notifications in the same OS read keep their wire positions.
 #[cfg(feature = "sdk")]
-use super::host_requests::{Approvals, Route};
+use super::host_requests::{ApprovalReply, Approvals, Route};
 use super::{identifier, text};
 use crate::{
     process::{DiagnosticTail, Launch, Message, Process},
@@ -121,112 +121,10 @@ impl WireOptions {
     }
 }
 #[cfg(feature = "sdk")]
-enum Ingress {
-    Packet(Packet),
-    Request(String, String, Value, RecordAt),
-    Answer(String, Value, RecordAt),
-    Cancelled(FrameBody, RecordAt),
-    OutputClosed(watch::Receiver<bool>),
-    Exit(process::Exit),
-}
+mod sink;
 #[cfg(feature = "sdk")]
-#[derive(Default)]
-struct Sink {
-    exited: bool,
-    kernel: Option<SessionKernel>,
-    projector: Option<Box<dyn Projector>>,
-    pending: Vec<Ingress>,
-    approvals: Option<Box<Approvals>>,
-    // Stream-json has no thread ID on control callbacks. Keep the projected
-    // agent path until the matching answer or withdrawal, including pre-bind frames.
-    stream_paths: Option<HashMap<String, Vec<String>>>,
-}
-#[cfg(feature = "sdk")]
-impl Sink {
-    fn publish(&mut self, entry: Ingress) {
-        let (Some(kernel), Some(projector)) = (&self.kernel, &mut self.projector) else {
-            self.pending.push(entry);
-            return;
-        };
-        if self.exited {
-            return;
-        }
-        match entry {
-            Ingress::Packet(mut p) => {
-                let mut events = projector.project(&mut p);
-                if let Some(request_id) = p.cancelled_request.take() {
-                    events.push(EventBody::AppRequestCancelled { request_id })
-                }
-                if let Some(approvals) = &mut self.approvals {
-                    approvals.observe(kernel, &p, &mut events);
-                }
-                if let Some(paths) = &mut self.stream_paths {
-                    if p.native["type"] == "control_request"
-                        && let Some(id) = p.native["request_id"].as_str()
-                    {
-                        paths.insert(id.to_owned(), p.at.agent_path.clone());
-                    }
-                    // A late cancellation cannot turn an answered call back
-                    // into a withdrawn one.
-                    events.retain(|event| match event {
-                        EventBody::AppRequestCancelled { request_id } => {
-                            paths.remove(request_id).is_some()
-                        }
-                        _ => true,
-                    });
-                }
-                let frame = FrameBody {
-                    ty: p.method.clone(),
-                    native: p.native.clone(),
-                    response_to: p.response_to.clone(),
-                    events,
-                    elided: false,
-                };
-                kernel.frame_at(frame, p.at.clone());
-                projector.after(kernel, &p);
-            }
-            Ingress::Request(id, ty, native, mut at) => {
-                if let Some(path) = self.stream_paths.as_ref().and_then(|paths| paths.get(&id)) {
-                    at.agent_path.clone_from(path);
-                }
-                projector.on_request(&at);
-                kernel.request_at(
-                    id,
-                    RequestDirection::ToApp,
-                    RequestBody::Native { ty, native },
-                    at,
-                );
-            }
-            Ingress::Answer(id, native, mut at) => {
-                if let Some(path) = self
-                    .stream_paths
-                    .as_mut()
-                    .and_then(|paths| paths.remove(&id))
-                {
-                    at.agent_path = path;
-                }
-                kernel.respond_at(id, ResponseBody::Answered { native }, at);
-            }
-            Ingress::Cancelled(frame, at) => {
-                kernel.frame_at(frame, at);
-            }
-            Ingress::OutputClosed(finished) => {
-                kernel.output_closed(finished);
-                if let Some(approvals) = &mut self.approvals {
-                    approvals.clear(kernel);
-                }
-            }
-            Ingress::Exit(exit) => {
-                self.exited = true;
-                if let Some(approvals) = &mut self.approvals {
-                    approvals.clear(kernel);
-                }
-                projector.on_exit(kernel);
-                kernel.process_exited(exit.code, exit.reason)
-            }
-        }
-    }
-}
+use sink::{Ingress, Sink};
+
 type OnReply = Box<dyn FnOnce(&Reply) + Send>;
 struct Pending {
     observed: Option<OnReply>,
@@ -319,7 +217,7 @@ pub struct Wire {
     // Closing admission and taking all outstanding calls must be atomic.
     pending: Mutex<Option<HashMap<String, Pending>>>,
     #[cfg(feature = "sdk")]
-    sink: Mutex<Sink>,
+    sink: Sink,
     #[cfg(feature = "sdk")]
     questions: Mutex<HashMap<String, (Value, Value)>>,
     #[cfg(feature = "sdk")]
@@ -349,11 +247,7 @@ impl Wire {
         let (process, mut incoming) = Process::open(&launch)?;
         let (finish, finished) = watch::channel(false);
         #[cfg(feature = "sdk")]
-        let sink = Sink {
-            approvals: options.host_approvals.then(Box::<Approvals>::default),
-            stream_paths: (options.codec == Codec::Stream).then(HashMap::new),
-            ..Default::default()
-        };
+        let sink = Sink::new(&options);
         let wire = Arc::new(Self {
             destination,
             process,
@@ -363,7 +257,7 @@ impl Wire {
             stopping: AtomicBool::new(false),
             pending: Mutex::new(Some(HashMap::new())),
             #[cfg(feature = "sdk")]
-            sink: Mutex::new(sink),
+            sink,
             #[cfg(feature = "sdk")]
             questions: Default::default(),
             #[cfg(feature = "sdk")]
@@ -397,9 +291,7 @@ impl Wire {
                     {
                         #[cfg(feature = "sdk")]
                         if this.options.sync_exit {
-                            this.sink
-                                .lock()
-                                .publish(Ingress::OutputClosed(this.finished.clone()));
+                            this.sink.publish(Ingress::OutputClosed);
                         }
                     }
                     Message::Exit(mut exit) => {
@@ -433,7 +325,7 @@ impl Wire {
                         }
                         #[cfg(feature = "sdk")]
                         if matches!(this.destination, Destination::Session) {
-                            this.sink.lock().publish(Ingress::Exit(exit));
+                            this.sink.publish(Ingress::Exit(exit));
                         }
                         break;
                     }
@@ -458,12 +350,7 @@ impl Wire {
         SessionKernel::build(id.to_owned(), self.redactor.clone(), o.retained_bytes)
     }
     pub fn bind(&self, k: SessionKernel, projector: impl Projector) {
-        let mut sink = self.sink.lock();
-        sink.kernel = Some(k);
-        sink.projector = Some(Box::new(projector));
-        for entry in std::mem::take(&mut sink.pending) {
-            sink.publish(entry)
-        }
+        self.sink.bind(k, projector);
     }
     pub fn app_request(&self, id: impl Into<String>, ty: &str, native: Value) {
         self.app_request_at(id, ty, native, RecordAt::default());
@@ -476,16 +363,13 @@ impl Wire {
         at: RecordAt,
     ) {
         self.sink
-            .lock()
             .publish(Ingress::Request(id.into(), ty.into(), native, at))
     }
     pub fn app_answer(&self, id: impl Into<String>, native: Value) {
         self.app_answer_at(id, native, RecordAt::default());
     }
     pub(super) fn app_answer_at(&self, id: impl Into<String>, native: Value, at: RecordAt) {
-        self.sink
-            .lock()
-            .publish(Ingress::Answer(id.into(), native, at))
+        self.sink.publish(Ingress::Answer(id.into(), native, at))
     }
 }
 impl Wire {
@@ -493,7 +377,7 @@ impl Wire {
         match &self.destination {
             Destination::Packets(listener) => listener(packet),
             #[cfg(feature = "sdk")]
-            Destination::Session => self.sink.lock().publish(Ingress::Packet(packet)),
+            Destination::Session => self.sink.publish(Ingress::Packet(packet)),
         }
     }
     pub async fn send(&self, msg: &Value) -> Result<()> {
@@ -925,14 +809,8 @@ impl Wire {
             }
             #[cfg(feature = "sdk")]
             if codec == Codec::Rpc && self.options.host_approvals && method == "$/cancel_request" {
-                let mut sink = self.sink.lock();
-                if let Some(id @ (Value::String(_) | Value::Number(_))) = params.get("requestId")
-                    && let Some((frame, at)) = sink
-                        .approvals
-                        .as_mut()
-                        .and_then(|a| a.withdraw_acp(&identifier(id)))
-                {
-                    sink.publish(Ingress::Cancelled(frame, at));
+                if let Some(id @ (Value::String(_) | Value::Number(_))) = params.get("requestId") {
+                    self.sink.withdraw_acp(&identifier(id));
                 }
                 return;
             }
@@ -1013,8 +891,6 @@ impl Wire {
             }
             return;
         }
-        let key = identifier(&id);
-        let now = Some(now_ms());
         if self.options.host_approvals
             && let Some(route) = Route::parse(self.options.codec, &method)
             && (!matches!(route, Route::StreamJson)
@@ -1022,43 +898,15 @@ impl Wire {
                     && params["request"].is_object()
                     && super::user_question_of(&method, &params).is_none()))
         {
-            let at = RecordAt {
-                received_at: now,
-                ..route.at(&params)
-            };
-            // Register before publishing, without awaiting the host on the reader.
-            // Keep the native id (number or string) for the actual RPC reply.
-            let (tx, rx) = oneshot::channel();
-            {
-                let mut sink = self.sink.lock();
-                if !sink
-                    .approvals
-                    .as_mut()
-                    .is_some_and(|a| a.hold(&key, route, &params, tx))
-                {
-                    drop(sink);
-                    self.stop();
-                    return;
-                }
-                sink.publish(Ingress::Request(key, method, params, at));
+            if !self.sink.hold(self, id, route, method, params) {
+                self.stop();
             }
-            let weak = Arc::downgrade(self);
-            tokio::spawn(async move {
-                if let Ok(result) = rx.await
-                    && let Some(w) = weak.upgrade()
-                {
-                    let body = match route {
-                        Route::StreamJson => result,
-                        _ => json!({"result":result}),
-                    };
-                    let _ = w.write_reply(id, body).await;
-                }
-            });
             return;
         }
+        let key = identifier(&id);
         let at = RecordAt {
             session_id: text(&params, "sessionId"),
-            received_at: now,
+            received_at: Some(now_ms()),
             ..Default::default()
         };
         let data = self.reply_data(&params);
@@ -1072,7 +920,7 @@ impl Wire {
                 .lock()
                 .insert(key.clone(), (id.clone(), prompt.clone()));
         }
-        self.sink.lock().publish(Ingress::Request(
+        self.sink.publish(Ingress::Request(
             key.clone(),
             method.clone(),
             params.clone(),
@@ -1093,7 +941,7 @@ impl Wire {
                 );
                 let Some(w) = weak.upgrade() else { return };
                 if w.write_reply(id, reply.clone()).await.is_ok() {
-                    w.sink.lock().publish(Ingress::Answer(
+                    w.sink.publish(Ingress::Answer(
                         key,
                         reply.get("result").cloned().unwrap_or(reply),
                         at,
@@ -1102,12 +950,16 @@ impl Wire {
             });
             return;
         }
+        // Stream-json profiles can deliberately leave a control request
+        // visible to the host without sending a native response.
+        if self.options.codec == Codec::Stream && reply.is_none() {
+            return;
+        }
         let reply = reply.unwrap_or_else(
             || json!({"error":{"code":-32601,"message":format!("unsupported request: {method}")}}),
         );
         if self.write_reply(id.clone(), reply.clone()).await.is_ok() {
             self.sink
-                .lock()
                 .publish(Ingress::Answer(key, self.recorded_reply(id, reply), at))
         }
     }
@@ -1150,54 +1002,81 @@ impl Wire {
         self.options.host_approvals
     }
     pub(super) fn clear_approvals(&self) {
-        if !self.host_approvals() {
-            return;
+        if self.host_approvals() {
+            self.sink.clear_approvals();
         }
-        let mut sink = self.sink.lock();
-        let Sink {
-            kernel: Some(k),
-            approvals: Some(approvals),
-            ..
-        } = &mut *sink
-        else {
-            return;
-        };
-        approvals.clear(k);
     }
-    pub(super) fn answer_approval(
-        &self,
+    // ACP withdrawals also require a native cancellation response. They
+    // never produce an Answered record, and may originate on the reader.
+    pub(super) fn cancel_acp(self: &Arc<Self>, id: Value) {
+        let w = self.clone();
+        tokio::spawn(async move {
+            let body = json!({"result":super::acp::approvals::cancelled()});
+            if w.write_reply(id, body).await.is_err() {
+                w.stop();
+            }
+        });
+    }
+
+    pub(super) async fn answer_approval(
+        self: &Arc<Self>,
         id: &str,
         decision: ApprovalDecision,
     ) -> AnswerApprovalOutcome {
         use AnswerApprovalRejectionCode as Code;
-        let mut sink = self.sink.lock();
-        if sink.exited || self.process.exited() || self.stopping.load(Ordering::Acquire) {
-            return AnswerApprovalOutcome::rejected(id, Code::RuntimeExited, "runtime exited");
+        let wire = self.clone();
+        let request_id = id.to_owned();
+        let mut write = Box::pin(async move {
+            let id = &request_id;
+            if wire.process.exited() || wire.stopping.load(Ordering::Acquire) {
+                return AnswerApprovalOutcome::rejected(id, Code::RuntimeExited, "runtime exited");
+            }
+            let (kernel, reply, _writing) = match wire.sink.claim(id, decision) {
+                Ok(held) => held,
+                Err(outcome) => return outcome,
+            };
+            let ApprovalReply {
+                native_id,
+                body,
+                mut at,
+            } = reply;
+            if let Err(error) = wire.write_reply(native_id.clone(), body.clone()).await {
+                let code = if matches!(
+                    error,
+                    Error::Rejected {
+                        code: RejectionCode::RuntimeExited,
+                        ..
+                    }
+                ) {
+                    Code::RuntimeExited
+                } else {
+                    Code::Error
+                };
+                return AnswerApprovalOutcome::rejected(
+                    id,
+                    code,
+                    wire.redactor.text(&error.to_string()),
+                );
+            }
+            if let Some(path) = wire.sink.answered(id) {
+                at.agent_path = path;
+            }
+            let native = wire.recorded_reply(native_id, body);
+            let response = kernel.respond_at(id, ResponseBody::Answered { native }, at);
+            AnswerApprovalOutcome::Answered {
+                request_id,
+                seq: response.seq,
+                response,
+            }
+        });
+        // A subscriber can complete a ready write inline. Once a write is
+        // pending, keep it alive even when the caller drops its future.
+        if let std::task::Poll::Ready(outcome) = futures_util::poll!(&mut write) {
+            return outcome;
         }
-        let Sink {
-            kernel: Some(k),
-            approvals: Some(approvals),
-            stream_paths,
-            ..
-        } = &mut *sink
-        else {
-            return AnswerApprovalOutcome::rejected(
-                id,
-                Code::Unsupported,
-                "host approvals are unavailable",
-            );
-        };
-        let path = stream_paths
-            .as_ref()
-            .and_then(|paths| paths.get(id))
-            .map_or(&[][..], Vec::as_slice);
-        let result = approvals.answer(k, id, decision, path);
-        if matches!(result, AnswerApprovalOutcome::Answered { .. })
-            && let Some(paths) = stream_paths
-        {
-            paths.remove(id);
-        }
-        result
+        tokio::spawn(write).await.unwrap_or_else(|_| {
+            AnswerApprovalOutcome::rejected(id, Code::Error, "approval write interrupted")
+        })
     }
     pub async fn answer(&self, id: &str, answer: UserQuestionAnswer) -> Result<Value> {
         let (native_id, prompt) = self
@@ -1208,12 +1087,10 @@ impl Wire {
         if self.options.codec == Codec::Codex {
             self.secret_outputs.lock().remember(&prompt, &answer)
         }
-        if let Some(paths) = &mut self.sink.lock().stream_paths {
-            paths.remove(id);
-        }
         let (wire, recorded) =
             super::questions::reply(self.options.codec, &prompt, &answer, &self.redactor);
         self.write_reply(native_id.clone(), wire).await?;
+        self.sink.answered(id);
         Ok(self.recorded_reply(native_id, recorded))
     }
 }
