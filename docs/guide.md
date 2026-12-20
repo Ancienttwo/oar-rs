@@ -60,7 +60,7 @@ For a live session, `experimental_codex_native(&session)` returns a channel on t
 
 Building the crate and running the Rust library or CLI requires no Node.js installation. OAR starts vendor executables or calls host-provided Rust implementations. The crate contains no JavaScript SDK or embedded JavaScript. An external vendor CLI or its installer can have its own prerequisites, including npm. Check the vendor distribution before use.
 
-The [catalog](../assets/catalog.json) lists 25 identifiers. Supported operations depend on the adapter and installed version. See the [upstream runtime matrix](https://github.com/botiverse/oar/blob/469d3877/docs/spec/runtime-matrix.md) and the Rust-specific limits below.
+The [catalog](../assets/catalog.json) lists 25 identifiers. Supported operations depend on the adapter and installed version. See the [upstream runtime matrix](https://github.com/botiverse/oar/blob/ed898081/docs/spec/runtime-matrix.md) and the Rust-specific limits below.
 
 | Selection | Runtime identifiers |
 | --- | --- |
