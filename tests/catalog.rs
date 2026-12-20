@@ -1,6 +1,7 @@
 use oar::*;
 #[test]
-fn cli_and_crate_follow_the_upstream_release() {
+fn cli_and_crate_match_oar_name_and_version() {
+    assert_eq!(env!("CARGO_PKG_NAME"), "oar");
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_oar"))
         .arg("--version")
         .output()

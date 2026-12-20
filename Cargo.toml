@@ -1,5 +1,5 @@
 [package]
-name = "oar-rs"
+name = "oar"
 version = "0.155.4"
 edition = "2024"
 rust-version = "1.88"

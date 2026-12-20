@@ -2,14 +2,14 @@
 
 [中文快速开始](README.zh-CN.md) · [API map](API.md) · [Examples](examples) · [Upstream contracts](https://github.com/botiverse/oar/blob/469d3877/docs/spec/README.md)
 
-`oar-rs` provides the `oar` Rust library and command-line executable. The crate, CLI and Git tag follow [OAR v0.155.4](https://github.com/botiverse/oar/releases/tag/v0.155.4). This release also includes installation, login, control, native history and approval updates through [`469d3877`](https://github.com/botiverse/oar/commit/469d38774792eca940168f00aa1399183e21e9a3).
+The `oar` crate provides the Rust SDK and the `oar` command-line executable. Both follow [OAR v0.155.4](https://github.com/botiverse/oar/releases/tag/v0.155.4). This release also includes installation, login, control, native history and approval updates through [`469d3877`](https://github.com/botiverse/oar/commit/469d38774792eca940168f00aa1399183e21e9a3).
 
 The SDK and CLI run without Node.js. See [runtime integrations](#runtime-integrations) for vendor prerequisites. This repository contains all OAR source files needed for the Rust build. Use Rust 1.88 or newer with Cargo and Tokio. The `dsh-sqlite` feature opts into bundled SQLite. The TLS stack can still require a C compiler in the default build.
 
 ## Install the CLI
 
 ```sh
-cargo install --locked --git https://github.com/botiverse/oar-rs.git --tag v0.155.4 oar-rs
+cargo install --locked --git https://github.com/botiverse/oar-rs.git --tag oar-v0.155.4 oar
 oar --version
 ```
 
@@ -32,7 +32,7 @@ Add the tagged dependency to your application's `Cargo.toml`. For local developm
 
 ```toml
 [dependencies]
-oar = { package = "oar-rs", git = "https://github.com/botiverse/oar-rs.git", tag = "v0.155.4" }
+oar = { git = "https://github.com/botiverse/oar-rs.git", tag = "oar-v0.155.4" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 

@@ -1,11 +1,11 @@
 # OAR Rust SDK 与命令行
 
-Rust 包名为 `oar-rs`，代码中使用 `oar`。Rust 包、命令行和 Git 标签的版本号跟随 [OAR v0.155.4](https://github.com/botiverse/oar/releases/tag/v0.155.4)。本版还包含上游 [`469d3877`](https://github.com/botiverse/oar/commit/469d38774792eca940168f00aa1399183e21e9a3) 之前合入的安装、登录、会话控制、原生历史查询和审批更新。接口名称和模块归属见 [API 对照表](API.md)。
+Cargo 包、Rust 库和命令行都叫 `oar`，版本号跟随 [OAR v0.155.4](https://github.com/botiverse/oar/releases/tag/v0.155.4)。本版还包含上游 [`469d3877`](https://github.com/botiverse/oar/commit/469d38774792eca940168f00aa1399183e21e9a3) 之前合入的安装、登录、会话控制、原生历史查询和审批更新。接口名称和模块归属见 [API 对照表](API.md)。
 
 ## 安装命令行
 
 ```sh
-cargo install --locked --git https://github.com/botiverse/oar-rs.git --tag v0.155.4 oar-rs
+cargo install --locked --git https://github.com/botiverse/oar-rs.git --tag oar-v0.155.4 oar
 oar --version
 ```
 
@@ -28,7 +28,7 @@ cargo run --locked --bin oar -- --help
 
 ```toml
 [dependencies]
-oar = { package = "oar-rs", git = "https://github.com/botiverse/oar-rs.git", tag = "v0.155.4" }
+oar = { git = "https://github.com/botiverse/oar-rs.git", tag = "oar-v0.155.4" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
