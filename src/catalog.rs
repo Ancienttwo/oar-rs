@@ -2,7 +2,6 @@
 //! Runtime capabilities are evaluated against the installed version.
 use crate::*;
 use indexmap::IndexMap;
-use regex::Regex;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -116,21 +115,7 @@ pub fn suggested_versions() -> &'static SuggestedVersionsManifest {
     });
     &MANIFEST
 }
-pub fn extract_semver(text: &str) -> Option<Version> {
-    static SEMVER: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(
-            r"(?i)(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?(?:\+[a-z0-9.-]+)?)",
-        )
-        .unwrap()
-    });
-    Version::parse(SEMVER.captures(text)?.get(1)?.as_str()).ok()
-}
-pub fn version_at_least(installed: Option<&str>, minimum: &str) -> bool {
-    installed
-        .and_then(extract_semver)
-        .zip(Version::parse(minimum).ok())
-        .is_some_and(|(a, b)| !a.cmp_precedence(&b).is_lt())
-}
+pub use crate::local::maintenance::{extract_semver, version_at_least};
 pub fn check_suggested_version(
     id: &str,
     installed: &str,

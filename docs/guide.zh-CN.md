@@ -79,7 +79,7 @@ Codex 和 Muse 的显式审批策略优先于 `native_permissions = Some("inheri
 
 ## 本机代理池
 
-桌面宿主可以设置 `default-features = false, features = ["local"]`。它包含 `text`，另引入 `tempfile`。默认的 `sdk` 包含两者。请锁定带有 [oar::local](../src/local/mod.rs) 的 Git 提交并提交锁文件，用 `cargo tree -e features -i oar` 检查实际启用的功能。
+桌面宿主可以设置 `default-features = false, features = ["local"]`。它包含 `text`，另引入 `tempfile` 和 `semver`。默认的 `sdk` 包含两者。请锁定带有 [oar::local](../src/local/mod.rs) 的 Git 提交并提交锁文件，用 `cargo tree -e features -i oar` 检查实际启用的功能。
 
 | 接口 | 行为 |
 | --- | --- |
@@ -88,6 +88,7 @@ Codex 和 Muse 的显式审批策略优先于 `native_permissions = Some("inheri
 | `Pool::models` | 读取 Codex 模型目录或 ACP 会话元数据，支持分组模型和推理强度。Claude 不提供模型列表。 |
 | `Pool::warm` 和 `Pool::complete` | 预热并复用匹配的进程。每个入口独立按先来先服务排队。用 `set_max_parallel` 调整并发。取消或丢弃回合后会回收相应进程。 |
 | `Pool::reset` 和 `Pool::shutdown` | 重置会取消所选入口排队中和运行中的回合。关闭还会中断检测和模型查询，在清理完成或超时前拒绝新请求。 |
+| `Agent::setup` 和 `Agent::maintenance` | 提供安装与登录说明，按实际安装路径和版本返回更新来源和升级方案。宿主控制联网和用户确认。只有 `Upgrade::Invoke` 提供可执行参数。 |
 | `run_command` | 用明确的参数执行维护命令，关闭标准输入，限制诊断输出。可指定需要停下的交互提示。升级策略由宿主决定。 |
 
 不带参数运行[示例](../examples/local.rs)可查看 23 个入口。Claude Code 使用 stream-json，Codex 使用 app-server，其余 21 个入口使用 ACP。这组入口用于文本请求，标识符独立于完整 SDK 的运行时注册表。外部厂商程序可能有各自的运行环境要求。

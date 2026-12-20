@@ -159,7 +159,7 @@ oar = { git = "https://github.com/botiverse/oar-rs.git", branch = "main", defaul
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-需要自动查找本机程序、选择模型和复用进程时，把功能改为 [`local`](docs/guide.zh-CN.md#本机代理池)。它在文本客户端上增加 `tempfile` 依赖，支持 23 个 CLI 入口。运行[示例](examples/local.rs)时不传参数即可查看列表。
+需要自动查找本机程序、选择模型和复用进程时，把功能改为 [`local`](docs/guide.zh-CN.md#本机代理池)。它支持 23 个 CLI 入口，使用 `tempfile` 隔离工作目录，用 `semver` 判断升级条件。运行[示例](examples/local.rs)时不传参数即可查看列表。
 
 ```sh
 cargo run --locked --no-default-features --features local --example local

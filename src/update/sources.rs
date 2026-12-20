@@ -1,22 +1,6 @@
 use super::*;
 
-pub fn antigravity_release_source(platform: &str, arch: &str, musl: bool) -> Option<String> {
-    let os = match platform {
-        "linux" | "android" | "darwin" => platform,
-        "macos" => "darwin",
-        "windows" | "win32" => "windows",
-        _ => return None,
-    };
-    let cpu = match arch {
-        "x64" | "x86_64" => "amd64",
-        "arm64" | "aarch64" => "arm64",
-        _ => return None,
-    };
-    let suffix = if os == "linux" && musl { "_musl" } else { "" };
-    Some(format!(
-        "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{os}_{cpu}{suffix}.json"
-    ))
-}
+pub use crate::local::maintenance::antigravity_release_source;
 pub fn devin_release_source(distribution: &str) -> Option<&'static str> {
     Some(match distribution {
         "curl-bash" | "irm-iex" => "https://static.devin.ai/cli/current/manifest.json",

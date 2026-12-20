@@ -87,7 +87,7 @@ Pass a future that resolves on cancellation or `std::future::pending()` for no e
 
 ## Managed local agents
 
-For a desktop host, set `default-features = false, features = ["local"]`. This includes `text` and adds `tempfile`. The default `sdk` feature includes both. Pin a Git revision containing [oar::local](../src/local/mod.rs) and commit the lockfile. Run `cargo tree -e features -i oar` to check feature unification.
+For a desktop host, set `default-features = false, features = ["local"]`. This includes `text` and adds `tempfile` and `semver`. The default `sdk` feature includes both. Pin a Git revision containing [oar::local](../src/local/mod.rs) and commit the lockfile. Run `cargo tree -e features -i oar` to check feature unification.
 
 | Operation | Behavior |
 | --- | --- |
@@ -96,6 +96,7 @@ For a desktop host, set `default-features = false, features = ["local"]`. This i
 | `Pool::models` | Reads the Codex catalog or ACP session metadata, including grouped model choices and effort levels. Claude has no model listing. |
 | `Pool::warm` and `Pool::complete` | Reuse matching workers. Each profile has its own FIFO queue. Change capacity with `set_max_parallel`. A dropped or cancelled turn retires its worker. |
 | `Pool::reset` and `Pool::shutdown` | Reset cancels matching queued and running turns. Shutdown also interrupts discovery and model reads and rejects new work until the drain finishes or times out. |
+| `Agent::setup` and `Agent::maintenance` | Return display instructions, a release source and an upgrade plan for the installed version and resolved path. Hosts control networking and consent. Only `Upgrade::Invoke` supplies executable arguments. |
 | `run_command` | Runs explicit maintenance arguments with closed stdin, bounded diagnostics and an optional stop marker. The host owns the update policy. |
 
 The [example](../examples/local.rs) lists all 23 profiles when run without arguments. Claude Code uses stream-json and Codex uses app-server. The other 21 profiles use ACP. These profiles cover text requests only and have their own identifiers, independent of the SDK runtime registry. Some external CLIs have their own runtime requirements.

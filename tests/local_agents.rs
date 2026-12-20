@@ -465,3 +465,130 @@ async fn maintenance_is_bounded_and_interrupts_a_split_prompt_without_newline() 
         .is_err()
     );
 }
+
+/// The display command never supplies the arguments to an executable.
+#[test]
+fn setup_and_release_plans_cover_every_local_profile() {
+    use oar::local::maintenance::{ReleaseSource, Upgrade};
+    let regional = Agent::QoderCn.setup();
+    assert!(regional.install.contains("https://qoder.com.cn/"));
+    assert!(regional.windows.unwrap().contains("https://qoder.com.cn/"));
+    assert_eq!(Agent::Droid.setup().slash, Some("/login"));
+    for &agent in Agent::ALL {
+        let setup = agent.setup();
+        assert!(setup.docs.starts_with("https://"));
+        assert!(!setup.login.is_empty() && !setup.install.is_empty());
+        let plan = agent.maintenance("2.1.0", "/home/example/bin/agent");
+        match &plan.source {
+            ReleaseSource::None => assert_eq!(agent, Agent::QoderCn),
+            ReleaseSource::GrokCheck => {
+                assert_eq!(
+                    plan.source.check_args().unwrap(),
+                    ["update", "--check", "--json"]
+                );
+                assert!(plan.source.url().is_none());
+            }
+            ReleaseSource::AgyManifest => {}
+            other => {
+                assert!(other.url().unwrap().starts_with("https://"));
+                assert_eq!(other.check_args(), None);
+            }
+        }
+        if let Upgrade::Invoke(args) = plan.upgrade {
+            assert!(matches!(
+                args,
+                ["update"] | ["upgrade"] | ["update", "--yes"]
+            ));
+        }
+    }
+}
+
+#[test]
+fn package_owners_control_both_feed_and_update_instructions() {
+    use oar::local::maintenance::{ReleaseSource, Upgrade, homebrew_owner};
+    let brew = Agent::Kimi.maintenance("2.2.0", "/opt/homebrew/Cellar/kimi-code/2.2.0/bin/kimi");
+    assert_eq!(
+        brew.source.url().unwrap(),
+        "https://formulae.brew.sh/api/formula/kimi-code.json"
+    );
+    assert_eq!(
+        brew.upgrade,
+        Upgrade::Manual("brew upgrade kimi-code".into())
+    );
+    assert!(homebrew_owner("/Cellar/invalid name/bin").is_none());
+    let codex = Agent::Codex.maintenance("0.130.0", r"C:\WinGet\Packages\OpenAI.Codex_0\codex.exe");
+    assert!(matches!(codex.upgrade, Upgrade::Manual(cmd) if cmd.starts_with("winget ")));
+    for (agent, path) in [
+        (
+            Agent::Codex,
+            "/Applications/ChatGPT.app/Contents/Resources/codex",
+        ),
+        (
+            Agent::Dsh,
+            "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/dsh",
+        ),
+    ] {
+        let plan = agent.maintenance("2.0.0", path);
+        assert_eq!(plan.source, ReleaseSource::None);
+        assert!(matches!(plan.upgrade, Upgrade::Desktop { .. }));
+    }
+    for (agent, minimum, earlier) in [
+        (Agent::Codex, "0.126.0", "0.125.1"),
+        (Agent::Kimi, "2.0.0", "2.0.0-rc.1"),
+        (Agent::Qwen, "0.20.0", "0.19.9"),
+    ] {
+        let how = |version| {
+            agent
+                .maintenance(version, "/home/example/bin/agent")
+                .upgrade
+        };
+        assert!(matches!(how(minimum), Upgrade::Invoke(_)));
+        assert!(matches!(how(earlier), Upgrade::Manual(_)));
+        assert!(matches!(how(""), Upgrade::Manual(_)));
+    }
+}
+
+#[test]
+fn release_versions_keep_distribution_formats_and_prerelease_precedence() {
+    use oar::local::maintenance::{ReleaseSource, antigravity_release_source, compare_versions};
+    for (agent, doc, version) in [
+        (Agent::Codex, json!({"tag_name":"rust-v0.130.0"}), "0.130.0"),
+        (Agent::Omp, json!({"version":"1.2.3-rc.3"}), "1.2.3-rc.3"),
+        (
+            Agent::Cursor,
+            json!({"agents":[{"id":"kiro","version":"9.0.1"},{"id":"cursor","version":"2026.01.09-a3bc"}]}),
+            "2026.01.09",
+        ),
+        (Agent::Grok, json!({"latest":"v0.8.9"}), "0.8.9"),
+    ] {
+        let source = agent.maintenance("1.0.0", "/test/bin/agent").source;
+        assert_eq!(source.version(&json!({})), None);
+        assert_eq!(
+            agent
+                .parse_version(&source.version(&doc).unwrap())
+                .as_deref(),
+            Some(version)
+        );
+    }
+    let source = ReleaseSource::HomebrewFormula {
+        formula: "opencode".into(),
+    };
+    assert_eq!(
+        source
+            .version(&json!({"versions":{"stable":"2.1.0"}}))
+            .as_deref(),
+        Some("2.1.0")
+    );
+    assert_eq!(
+        Agent::Cursor.parse_version("2.1.0-beta.2+abc").as_deref(),
+        Some("2.1.0-beta.2")
+    );
+    assert!(compare_versions("2026.09.03", "2026.10.01").is_lt());
+    assert!(compare_versions("2.0.0-rc.8", "2.0.0-rc.12").is_lt());
+    assert!(compare_versions("2.0.0+build", "2.0.0").is_eq());
+    assert!(
+        antigravity_release_source("macos", "aarch64", false)
+            .unwrap()
+            .ends_with("/darwin_arm64.json")
+    );
+}

@@ -5,6 +5,8 @@
 //! tools disabled. These precautions cannot sandbox the executable itself.
 //! [SearchPath] only enumerates files. Calling [Pool::inspect] or [Pool::probe]
 //! can run a CLI, but never submits a prompt.
+//! [Agent::setup] and [Agent::maintenance] return offline setup and upgrade
+//! information. Neither makes network requests or runs commands.
 //! [Pool::codex_image] is a separate, opt-in operation with built-in tools
 //! and write access to the specified workspace. Text workers remain read-only.
 //!
@@ -45,9 +47,11 @@ use tempfile::TempDir;
 
 mod discovery;
 mod image;
+pub mod maintenance;
 mod models;
 mod pool;
 mod profiles;
+mod setup;
 mod worker;
 
 pub use discovery::{CommandResult, Inspection, Login, SearchPath, run_command};
@@ -55,6 +59,7 @@ pub use image::{ImageRequest, ImageResponse};
 pub use models::Model;
 pub use pool::{Pool, PoolOptions, QueueEvent, Status};
 pub use profiles::Agent;
+pub use setup::Setup;
 pub use worker::antigravity_error;
 
 /// The exact CLI and environment overlay for an operation. The executable
