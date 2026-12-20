@@ -146,6 +146,8 @@ async fn main() -> Result<()> {
 
 Query [models and capabilities](https://github.com/botiverse/oar/blob/ed898081/docs/spec/runtime-matrix.md), check account usage and inspect configured tools. The SDK also supports [OpenCode session listing](docs/guide.md#native-opencode-sessions) and [Codex history](docs/guide.md#native-codex-history-and-controls) without resuming a session.
 
+For warm ACP, Claude Code and Codex processes with host tools disabled, see [text clients](docs/guide.md#text-clients) on the development branch.
+
 ## CLI
 
 ```sh

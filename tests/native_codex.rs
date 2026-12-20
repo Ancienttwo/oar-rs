@@ -324,3 +324,40 @@ async fn native_codex_host_and_decline_handle_exec_approvals() {
         assert!(session.records().iter().any(|r|r.request_id()==Some(id.as_str()) && matches!(r.response(),Some(ResponseBody::Answered{native}) if native["result"]["decision"]==expected)));
     }
 }
+
+#[tokio::test]
+#[ignore = "set OAR_TEST_CODEX_BIN to the native Codex binary"]
+async fn text_client_streams_two_unrelated_read_only_threads() {
+    let dir = tempfile::tempdir().unwrap();
+    let (base, calls, server) = provider(dir.path()).await;
+    let isolated = native::isolated_options(&codex_command(dir.path(), &base));
+    let mut opts = text::Options::new(isolated.env["OAR_CODEX_BIN"].as_ref().unwrap(), dir.path());
+    opts.env = isolated.env;
+    opts.timeout = std::time::Duration::from_secs(30);
+    let mut client = text::Client::codex(opts).await.unwrap();
+    for (i, user) in ["one", "two"].into_iter().enumerate() {
+        let mut answer = String::new();
+        let prompt = text::CodexPrompt {
+            instructions: "Reply in text only.",
+            text: user,
+            model: Some("gpt-5.4"),
+            effort: Some("low"),
+        };
+        let result = client
+            .prompt(prompt, std::future::pending(), |d| answer.push_str(d))
+            .await
+            .unwrap();
+        assert_eq!(result, format!("offline reply {}", i + 1));
+        assert_eq!(result, answer);
+    }
+    client.close().await.unwrap();
+    let calls = calls.lock().unwrap();
+    assert_eq!(calls.len(), 2);
+    assert!(
+        calls[0]["tools"].as_array().is_none_or(Vec::is_empty),
+        "tools must be disabled"
+    );
+    assert!(calls[0].to_string().contains("Reply in text only."));
+    assert!(!calls[1]["input"].to_string().contains("offline reply 1"));
+    server.abort();
+}

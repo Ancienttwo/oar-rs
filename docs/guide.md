@@ -56,6 +56,16 @@ For a live session, `experimental_codex_native(&session)` returns a channel on t
 - An interrupted transport rejects pending controls with `RejectionCode::RuntimeExited`. If `dispose()` returns an error, callers can retry it. Concurrent callers share one attempt.
 - Login hosts with a separate UI can override `ProviderLoginInteraction::prompt_with_signal`. Its token is cancelled when the prompt finishes or is dismissed. Synchronous cancellation inside `on_event` takes priority over an interaction error.
 
+## Text clients
+
+This standalone extension is available on the development branch after `oar-v0.155.4`. Pin a Git revision containing [oar::text](../src/runtimes/text/mod.rs) to use it. It shares the native process supervisor with sessions. The host receives only the current answer and no tool callbacks.
+
+- **ACP** starts the exact executable and arguments you supply. The handshake disables client filesystem and terminal capabilities. Permission requests receive a cancellation, including during startup. Call `prepare()` to prefetch a session. Each call to `session()` claims a fresh conversation and exposes native configuration readback. A prompt consumes that conversation.
+- **Codex** requests a new ephemeral, read-only thread with an empty set of dynamic tools, no environments and no configured MCP servers. Current app-servers support `isolatedDynamicTools`. Older versions may reject or ignore extension fields. Use a version you have verified if isolation is required.
+- **Claude Code** starts with an empty tool list, strict MCP configuration and session persistence disabled. The caller owns the system prompt file. A running process retains its conversation. Close it before switching users or contexts.
+
+Pass a future that resolves on cancellation or `std::future::pending()` for no external signal. Timeouts, dropped prompts and cancellation retire the process. Call `close().await` to wait for cleanup. Executables and their own plugins can act outside the client protocol. Use trusted binaries and an OS sandbox where required.
+
 ## Runtime integrations
 
 Building the crate and running the Rust library or CLI requires no Node.js installation. OAR starts vendor executables or calls host-provided Rust implementations. The crate contains no JavaScript SDK or embedded JavaScript. An external vendor CLI or its installer can have its own prerequisites, including npm. Check the vendor distribution before use.

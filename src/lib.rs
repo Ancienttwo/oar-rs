@@ -86,6 +86,7 @@ pub mod installation;
 mod process;
 pub use installation::*;
 pub mod runtimes;
+pub use runtimes::text;
 pub use runtimes::{
     QuestionChoice, UserQuestionItem, UserQuestionPrompt, classify_failure, user_question_of,
 };

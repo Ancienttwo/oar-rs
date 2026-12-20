@@ -146,6 +146,8 @@ async fn main() -> Result<()> {
 
 你还可以查询[模型与运行时能力](https://github.com/botiverse/oar/blob/ed898081/docs/spec/runtime-matrix.md)、账号用量和已配置的工具。查看 [OpenCode 会话列表](docs/guide.zh-CN.md#opencode-原生会话列表)或 [Codex 历史记录](docs/guide.zh-CN.md#codex-历史和原生请求)也无需恢复对话。
 
+需要预热 ACP、Claude Code 或 Codex 进程并关闭宿主工具时，参见开发分支的[纯文本客户端](docs/guide.zh-CN.md#纯文本客户端)。
+
 ## 命令行
 
 ```sh

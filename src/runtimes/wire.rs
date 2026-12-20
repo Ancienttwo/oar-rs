@@ -115,6 +115,8 @@ enum Ingress {
 }
 #[derive(Default)]
 struct Sink {
+    // Text clients keep only the current answer, without a session log.
+    packets: Option<Box<dyn Fn(Packet) + Send + Sync>>,
     exited: bool,
     kernel: Option<SessionKernel>,
     projector: Option<Box<dyn Projector>>,
@@ -123,6 +125,12 @@ struct Sink {
 }
 impl Sink {
     fn publish(&mut self, entry: Ingress) {
+        if let Some(listener) = &self.packets {
+            if let Ingress::Packet(packet) = entry {
+                listener(packet);
+            }
+            return;
+        }
         let (Some(kernel), Some(projector)) = (&self.kernel, &mut self.projector) else {
             self.pending.push(entry);
             return;
@@ -271,9 +279,28 @@ pub struct Wire {
 }
 impl Wire {
     pub fn open(launch: Launch, options: WireOptions) -> Result<Arc<Self>> {
+        Self::open_with_sink(launch, options, Sink::default())
+    }
+
+    pub(super) fn stream_packets(
+        launch: Launch,
+        options: WireOptions,
+        callback: impl Fn(Packet) + Send + Sync + 'static,
+    ) -> Result<Arc<Self>> {
+        Self::open_with_sink(
+            launch,
+            options,
+            Sink {
+                packets: Some(Box::new(callback)),
+                ..Default::default()
+            },
+        )
+    }
+
+    fn open_with_sink(launch: Launch, options: WireOptions, mut sink: Sink) -> Result<Arc<Self>> {
         let (process, mut incoming) = Process::open(&launch)?;
         let (finish, finished) = watch::channel(false);
-        let approvals = options.host_approvals.then(Box::<Approvals>::default);
+        sink.approvals = options.host_approvals.then(Box::<Approvals>::default);
         let wire = Arc::new(Self {
             process,
             options,
@@ -281,10 +308,7 @@ impl Wire {
             counter: AtomicU64::new(1),
             stopping: AtomicBool::new(false),
             pending: Mutex::new(Some(HashMap::new())),
-            sink: Mutex::new(Sink {
-                approvals,
-                ..Default::default()
-            }),
+            sink: Mutex::new(sink),
             questions: Default::default(),
             secret_outputs: Mutex::default(),
             finished,
@@ -1061,6 +1085,14 @@ impl Wire {
             super::questions::reply(self.options.codec, &prompt, &answer, &self.redactor);
         self.write_reply(native_id.clone(), wire).await?;
         Ok(self.recorded_reply(native_id, recorded))
+    }
+    pub(super) fn is_alive(&self) -> bool {
+        !self.stopping.load(Ordering::Acquire) && !self.process.exited()
+    }
+    pub(super) async fn exit_error(&self) -> Error {
+        self.exited().await;
+        let reason = self.process.wait().await.and_then(|e| e.reason);
+        NativeError::exited(reason.unwrap_or_else(|| "runtime exited".into())).into()
     }
     pub async fn exited(&self) {
         let mut finished = self.finished.clone();

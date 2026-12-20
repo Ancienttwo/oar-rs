@@ -41,7 +41,9 @@ async fn generate(State(calls): State<Calls>, Json(body): Json<Value>) -> Respon
     } else {
         ("mcp__localoar__echo", json!({"text":"rust-sdk"}))
     };
-    let (id, text) = if body["tools"].as_array().is_some_and(|t| !t.is_empty()) {
+    let (id, text) = if body["tools"].as_array().is_some_and(|t| !t.is_empty())
+        || (stream && body["messages"].to_string().contains("[oar-text-probe]"))
+    {
         let mut calls = calls.lock().unwrap();
         calls.push(body);
         (
@@ -246,6 +248,25 @@ async fn exercise(var: &str) {
     assert!(calls[1]["messages"].to_string().contains("offline reply 1"));
     native::controls(command(dir, var), "opencode", Some(MODEL), true).await;
     native::verify_echo(&provider.lock().unwrap());
+    let isolated = native::isolated_options(&command(dir, var));
+    let mut opts = oar::text::Options::new(isolated.env["OAR_OPENCODE_BIN"].as_ref().unwrap(), dir);
+    opts.env = isolated.env;
+    opts.timeout = std::time::Duration::from_secs(35);
+    let mut client = oar::text::Client::acp(opts, ["acp"]).await.unwrap();
+    for _ in 0..2 {
+        client.prepare();
+        let session = client.session().await.unwrap();
+        let mut streamed = String::new();
+        let answer = session
+            .prompt("text probe", std::future::pending(), |delta| {
+                streamed.push_str(delta)
+            })
+            .await
+            .unwrap();
+        assert_eq!(answer, streamed);
+        assert!(answer.starts_with("offline reply "), "{answer}");
+    }
+    client.close().await.unwrap();
     server.abort();
 }
 
@@ -308,4 +329,42 @@ fn claude_command(dir: &Path, base: &str) -> tokio::process::Command {
         .env("ANTHROPIC_API_KEY", "aimock")
         .env("ANTHROPIC_BASE_URL", base);
     cmd
+}
+
+#[tokio::test]
+#[ignore = "set OAR_TEST_CLAUDE_BIN to the native Claude Code binary"]
+async fn text_client_streams_with_tools_disabled() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let calls = Calls::default();
+    let app = Router::new()
+        .route("/v1/messages", post(generate))
+        .with_state(calls.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let cmd = claude_command(dir, &base);
+    let isolated = native::isolated_options(&cmd);
+    let mut opts = oar::text::Options::new(isolated.env["OAR_CLAUDE_BIN"].as_ref().unwrap(), dir);
+    opts.env = isolated.env;
+    opts.timeout = std::time::Duration::from_secs(30);
+    let system = dir.join("instructions.txt");
+    std::fs::write(&system, "Reply in text only.").unwrap();
+    let mut client = oar::text::Client::claude(opts, &system, None).unwrap();
+    let mut answer = String::new();
+    let result = client
+        .prompt("[oar-text-probe]", std::future::pending(), |s| {
+            answer.push_str(s)
+        })
+        .await
+        .unwrap();
+    assert_eq!(result, "offline reply 1");
+    assert_eq!(result, answer);
+    client.close().await.unwrap();
+    let calls = calls.lock().unwrap();
+    assert!(
+        calls[0]["tools"].as_array().is_none_or(Vec::is_empty),
+        "Claude offered tools despite --tools being empty"
+    );
+    server.abort();
 }

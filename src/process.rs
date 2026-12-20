@@ -37,6 +37,8 @@ pub(crate) struct Launch {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub clean: bool,
+    #[cfg(windows)]
+    pub hide_console: bool,
     pub env: Environment,
     pub cwd: Option<PathBuf>,
     pub redactor: Redactor,
@@ -47,6 +49,8 @@ impl Launch {
             program: program.into(),
             args: vec![],
             clean: false,
+            #[cfg(windows)]
+            hide_console: false,
             env: Environment::new(),
             cwd: None,
             redactor: Redactor::default(),
@@ -87,6 +91,10 @@ impl Launch {
         }
         #[cfg(windows)]
         let mut c = windows_shim::command(self)?;
+        #[cfg(windows)]
+        if self.hide_console {
+            c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
         #[cfg(not(windows))]
         let mut c = Command::new(&self.program);
         if self.clean {

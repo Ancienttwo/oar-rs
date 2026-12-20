@@ -48,6 +48,16 @@ Codex 和 Muse 的显式审批策略优先于 `native_permissions = Some("inheri
 - 运行时退出时，等待中的控制请求会收到 `RejectionCode::RuntimeExited`。若 `dispose()` 返回错误，可以再次调用。并发调用会共享同一次关闭结果。
 - 登录界面可实现 `ProviderLoginInteraction::prompt_with_signal`。输入结束或提示框被关闭时，SDK 会取消本次提示的令牌。`on_event` 同步取消并报错时，登录结果优先返回 `Cancelled`。
 
+## 纯文本客户端
+
+独立仓库在 `oar-v0.155.4` 之后增加了 [oar::text](../src/runtimes/text/mod.rs)。使用时请固定包含此模块的 Git 提交。它复用会话的进程管理，只向宿主推送当前回复，不提供工具回调。
+
+- **ACP** 按宿主指定的路径和参数启动。握手关闭文件与终端能力，收到权限请求时返回取消。可用 `prepare()` 预建会话。每次 `session()` 取得独立对话，支持读取配置和校验模型，发送一次提示后就不能复用该对话。
+- **Codex** 为每次请求创建只读临时线程，指定空工具列表和空环境，关闭已配置的 MCP 服务。旧版可能拒绝或忽略 `isolatedDynamicTools` 等扩展字段。需要隔离时请使用经过验证的版本。
+- **Claude Code** 使用空工具列表、严格 MCP 配置并关闭会话持久化。宿主保管系统提示文件。运行中的进程仍保留上下文，切换用户或上下文前应关闭它。
+
+传入在取消时完成的 future，不需要外部取消时使用 `std::future::pending()`。超时、丢弃进行中的请求或取消都会停用这个进程。用 `close().await` 等待清理完成。客户端无法限制厂商程序和插件自行执行的操作，请使用可信程序，必要时增加操作系统沙箱。
+
 ## 运行时与权限
 
 默认注册表包含 14 个运行时，另有 8 个社区运行时。Cursor、DSH 和 Pi Durable 需要宿主提供实现或配置。完整列表见[运行时说明](guide.md#runtime-integrations)。
