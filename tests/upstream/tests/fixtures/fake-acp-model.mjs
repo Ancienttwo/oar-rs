@@ -1,0 +1,181 @@
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-return, typescript/no-unsafe-member-access, typescript/no-unsafe-argument, typescript/no-unsafe-call -- Standalone untyped fixture module for fake-acp-agent.mjs. */
+// The model the fixture "really" runs, regardless of what was requested: the
+// silent-fallback shape both real agents have (grok falls back to the default
+// when the requested model is not allowed; kimi keeps its own current id).
+// Reported in both upstream spellings: kimi's configOptions row and grok's
+// models.currentModelId.
+const EFFECTIVE_MODEL = "fixture-model-x";
+const MODEL_IDS = JSON.parse(process.env.FAKE_ACP_AGY_MODEL_MENU ?? '["fixture-model-x","requested-y"]');
+const EFFORT_MENUS = JSON.parse(process.env.FAKE_ACP_AGY_EFFORT_MENUS ?? "{}");
+let selectedAgyModel = EFFECTIVE_MODEL;
+
+function modelOption(currentValue) {
+  return {
+    type: "select",
+    id: "model",
+    name: "Model",
+    category: "model",
+    currentValue,
+    options: MODEL_IDS.map(value => ({ value, name: value })),
+  };
+}
+
+// The fixture's reasoning-effort selector, in ACP's `thought_level` category
+// under an id of its own (grok says `reasoning_effort`, kimi `thinking`): the
+// category is what oar looks for, never the id.
+const EFFORT_ID = "fixture_effort";
+const EFFORT_LEVELS = ["low", "medium", "high"];
+
+function effortOption(currentValue, mode, model = selectedAgyModel) {
+  return {
+    type: "select",
+    id: mode === "antigravity" ? "thought_level" : EFFORT_ID,
+    name: "Effort",
+    category: "thought_level",
+    currentValue,
+    options: (EFFORT_MENUS[model] ?? EFFORT_LEVELS).map((value) => ({ value, name: value })),
+  };
+}
+
+/**
+ * `mode` "no-thought-level": an agent that offers no effort selector at all.
+ * Mode "antigravity" uses 1.5.0's thought_level id in the same category.
+ */
+export function modelReport(mode) {
+  // "opencode": the open model has no variants, so no effort selector (opencode/big-pickle).
+  const effort = mode !== "no-thought-level" && mode !== "opencode";
+  return {
+    configOptions: [modelOption(EFFECTIVE_MODEL), ...(effort ? [effortOption("medium", mode)] : [])],
+    models: {
+      currentModelId: EFFECTIVE_MODEL,
+      availableModels: [
+        { modelId: EFFECTIVE_MODEL, name: "Fixture X" },
+        { modelId: "requested-y", name: "Requested Y" },
+      ],
+    },
+  };
+}
+
+function pushedModel(currentValue) {
+  return { sessionUpdate: "config_option_update", configOptions: [modelOption(currentValue)] };
+}
+
+/**
+ * What `session/set_model <modelId>` does. `grok-meta`: the applied model
+ * rides in the response `_meta` (xai-grok-shell). `kimi-push`: a
+ * config_option_update is emitted BEFORE the request is answered, and the
+ * answer itself is empty (kimi-code). Anything else: accepted with an empty
+ * answer while the fixture keeps running EFFECTIVE_MODEL.
+ */
+export function setModelResponse(modelId) {
+  if (modelId === "grok-meta") {
+    return { response: { _meta: { model: "grok-applied" } } };
+  }
+  if (modelId === "kimi-push") {
+    return { pushedUpdate: pushedModel("kimi-pushed"), response: {} };
+  }
+  if (modelId === "switch-to-z") {
+    return { pushedUpdate: pushedModel("fixture-model-z"), response: {} };
+  }
+  return { response: {} };
+}
+
+/**
+ * What `session/set_config_option {configId: "model", value}` does, the way
+ * agy CLI 1.5.0 answers it: a known model is applied and answered with
+ * the model and effort options, then publishes an asynchronous configuration update. An unknown
+ * model is refused `-32602`. In mode
+ * "opencode" (1.18.30) `requested-y` has variants, so the answer also lists
+ * the effort selector the open model lacked.
+ */
+function setModelOption(value, mode) {
+  if (MODEL_IDS.includes(value) !== true) {
+    return { error: { code: -32_602, message: "Invalid params", data: `unknown model ${String(value)}` } };
+  }
+  const hasEffort = (mode === "antigravity" && EFFORT_MENUS[value] !== null) || (mode === "opencode" && value === "requested-y");
+  const effort = hasEffort ? [effortOption("medium", mode, value)] : [];
+  const response = { configOptions: [modelOption(value), ...effort] };
+  if (mode === "antigravity") { selectedAgyModel = value; }
+  return { response, ...(mode === "antigravity" ? { delayedUpdate: { sessionUpdate: "config_option_update", ...response } } : {}) };
+}
+
+/**
+ * What `session/set_config_option {configId, value}` does to the effort
+ * selector, the way grok 1.0.41 / kimi 2.0.0 answer: a known level is applied,
+ * pushed as a `config_option_update` (kimi pushes before answering) and
+ * answered with every option's current value; an unknown one is refused
+ * `-32602 Invalid params`. `sticky` is a level the fixture accepts but does
+ * not apply (answered at `medium`), the silent substitution oar must refuse.
+ */
+// oxlint-disable-next-line eslint/max-statements -- Keep the native refusal variants and successful response adjacent.
+export function setConfigOption(params, mode) {
+  if (params?.configId === "model") {
+    return setModelOption(params.value, mode);
+  }
+  if (params?.configId !== (mode === "antigravity" ? "thought_level" : EFFORT_ID)) {
+    return { error: { code: -32_602, message: "Invalid params", data: `unknown config option ${String(params?.configId)}` } };
+  }
+  if (params.value === "sticky") {
+    return { response: { configOptions: [modelOption(EFFECTIVE_MODEL), effortOption("medium")] } };
+  }
+  if (!EFFORT_LEVELS.includes(params.value)) {
+    return { error: { code: -32_602, message: "Invalid params", data: `unknown ${EFFORT_ID} value` } };
+  }
+  const configOptions = [modelOption(mode === "antigravity" ? selectedAgyModel : EFFECTIVE_MODEL), effortOption(params.value, mode)];
+  const update = { sessionUpdate: "config_option_update", configOptions };
+  // FAKE_ACP_STALE_EFFORT_ANSWER: answer with the previous level and push the applied one (dim 0.1.0-alpha.29 after a model switch).
+  const response = process.env.FAKE_ACP_STALE_EFFORT_ANSWER === "1" ? { configOptions: [configOptions[0], effortOption("low", mode)] } : { configOptions };
+  return { ...(mode === "antigravity" ? { delayedUpdate: update } : { pushedUpdate: update }), response };
+}
+
+/**
+ * Answer `session/set_model` or `session/set_config_option` on the wire:
+ * any push first (kimi pushes before it answers), then the answer, or the
+ * refusal as a JSON-RPC error.
+ */
+// oxlint-disable-next-line eslint/max-statements -- Keep the native rejection and exit controls adjacent to the response.
+export function answerConfigRequest(message, wire, mode) {
+  const outcome = message.method === "session/set_model"
+    ? setModelResponse(message.params?.modelId)
+    : setConfigOption(message.params, mode);
+  if (outcome.error !== undefined) {
+    wire.error(message.id, outcome.error.code, outcome.error.message, outcome.error.data);
+    return;
+  }
+  if (mode === "antigravity" && process.env.FAKE_ACP_CONFIG_FAILURE !== undefined) {
+    wire.update({ sessionUpdate: "config_option_update", configOptions: [{ id: message.params.configId, currentValue: "previous" }] });
+    if (process.env.FAKE_ACP_CONFIG_FAILURE === "rpc") { wire.error(message.id, -32_602, "configuration explicitly refused"); }
+    else if (process.env.FAKE_ACP_CONFIG_FAILURE === "exit-after-response") {
+      wire.result(message.id, outcome.response);
+      setTimeout(() => { process.exit(17); }, 50);
+    }
+    else { process.exit(17); }
+    return;
+  }
+  if (outcome.pushedUpdate !== undefined) {
+    wire.update(outcome.pushedUpdate);
+  }
+  wire.result(message.id, outcome.response);
+  publishDelayedConfig(message, wire, outcome);
+}
+
+// oxlint-disable-next-line eslint/max-statements -- Notification variants intentionally share the same configured response.
+function publishDelayedConfig(message, wire, outcome) {
+  if (outcome.delayedUpdate !== undefined) {
+    const model = message.params?.configId === "model";
+    if (process.env.FAKE_ACP_OMIT_CONFIG_UPDATE === (model ? "model" : "effort")) { return; }
+    let notification = outcome.delayedUpdate;
+    if (model && process.env.FAKE_ACP_WRONG_MODEL_UPDATE === "1") {
+      notification = { ...notification, configOptions: [modelOption("other-model"), effortOption("medium", "antigravity")] };
+    }
+    if (!model && process.env.FAKE_ACP_WRONG_EFFORT_UPDATE === "1") {
+      notification = { ...notification, configOptions: [modelOption(selectedAgyModel), effortOption("low", "antigravity")] };
+    }
+    if (process.env.FAKE_ACP_CONFIG_PREFIX_WRONG === (model ? "model" : "effort")) {
+      wire.update({ ...notification, configOptions: notification.configOptions.map(option => option.id === message.params.configId ? { ...option, currentValue: "previous" } : option) });
+      setTimeout(() => { wire.update(notification); }, 50);
+      return;
+    }
+    setTimeout(() => { wire.update(notification); }, model ? Number(process.env.FAKE_ACP_MODEL_UPDATE_DELAY_MS ?? "0") : 0);
+  }
+}

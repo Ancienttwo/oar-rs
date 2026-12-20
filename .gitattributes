@@ -1,0 +1,5 @@
+* text=auto eol=lf
+# Preserve upstream bytes, including recorded terminal output, across platforms.
+assets/upstream/** -text linguist-vendored
+tests/upstream/** -text linguist-vendored
+tests/fixtures/** -text
