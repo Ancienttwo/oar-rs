@@ -174,13 +174,18 @@ impl AcpSession<'_> {
                 cancel,
             )
             .await;
-        if matches!(result, Err(Error::Cancelled | Error::Timeout(_))) {
-            let _ = timeout(
+        if matches!(result, Err(Error::Cancelled | Error::Timeout(_)))
+            && let Ok(Ok(())) = timeout(
                 Duration::from_secs(1),
                 peer.wire
                     .notify("session/cancel", json!({"sessionId":self.id})),
             )
-            .await;
+            .await
+        {
+            // ACP cancellation is a notification. Let the peer drain stdin
+            // before killing it, even on platforms with buffered pipe writes.
+            // close() bounds the grace period and reaps unresponsive peers.
+            let _ = peer.wire.close().await;
         }
         turn.finish(result)
     }

@@ -13,6 +13,8 @@ let sessions=0, afterDeny;
 log({args:process.argv.slice(2), tag:process.env.OAR_TEST_TAG, pid:process.pid});
 for await (const line of createInterface({input:process.stdin})) {
   const msg=JSON.parse(line);
+  // A completed pipe write does not mean the peer has processed a notification.
+  if (msg.method === "session/cancel") await new Promise(resolve => setTimeout(resolve, 50));
   log(msg);
   const {id,method,params}=msg;
   if (!method && (msg.type==="control_response" || id!==undefined)) {
