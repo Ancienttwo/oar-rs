@@ -1,6 +1,6 @@
 //! Public, machine-readable provider failures. Never store native response
 //! bodies, authorization codes or child diagnostics on these errors.
-use super::*;
+use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpencodeProviderAuthErrorKind {

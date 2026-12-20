@@ -1,5 +1,5 @@
 //! Stdio peers exercise the public text API without user accounts.
-#[path = "common/node_peer.rs"]
+#[path = "common/node_executable.rs"]
 mod node_peer;
 
 use oar::{
@@ -19,12 +19,8 @@ struct Peer {
 impl Peer {
     fn new(mode: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let ins = node_peer::install(
-            dir.path(),
-            include_str!("fixtures/text-clients.mjs"),
-            "1.0.0",
-        );
-        let mut opts = Options::new(ins.command().unwrap(), dir.path());
+        let path = node_peer::executable(dir.path(), include_str!("fixtures/text-clients.mjs"));
+        let mut opts = Options::new(path, dir.path());
         opts.timeout = Duration::from_secs(6);
         opts.env.insert("PEER".into(), Some(mode.into()));
         opts.env

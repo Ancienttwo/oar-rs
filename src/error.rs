@@ -18,6 +18,7 @@ pub struct RuntimeDiagnostic {
     pub method: String,
     pub native: Value,
 }
+#[cfg(feature = "sdk")]
 impl RuntimeDiagnostic {
     pub(crate) fn new(method: &str, native: Value) -> Box<Self> {
         Box::new(Self {
@@ -92,6 +93,7 @@ impl Error {
             cause: None,
         }
     }
+    #[cfg(feature = "sdk")]
     pub(crate) fn policy(code: RuntimeFailureCode, reason: impl Into<String>) -> Self {
         Self::RuntimeFailure {
             failure: FailureClass::InvalidRequest,
@@ -102,6 +104,7 @@ impl Error {
             cause: None,
         }
     }
+    #[cfg(feature = "sdk")]
     pub(crate) fn with_diagnostic(mut self, method: &str, native: Value) -> Self {
         if let Self::RuntimeFailure { cause, .. } = &mut self {
             *cause = Some(RuntimeDiagnostic::new(method, native));

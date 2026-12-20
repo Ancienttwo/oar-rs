@@ -1,9 +1,8 @@
 //! Provider-scoped authentication. These methods affect the selected provider
 //! only. An ambient credential is never removed on logout.
 use super::*;
+pub use crate::provider_errors::*;
 use async_trait::async_trait;
-mod errors;
-pub use errors::*;
 mod opencode;
 mod qwen;
 pub use opencode::*;

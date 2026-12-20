@@ -5,6 +5,7 @@ use indexmap::IndexMap;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, HashMap},
+    ffi::OsString,
     sync::{Arc, LazyLock},
     time::SystemTime,
 };

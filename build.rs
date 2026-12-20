@@ -1,9 +1,13 @@
 #![forbid(unsafe_code)]
 // Use the same vendored files in a Git checkout and in a packaged crate.
+#[cfg(feature = "sdk")]
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+#[cfg(feature = "sdk")]
 use serde_json::{Value, json};
+#[cfg(feature = "sdk")]
 use std::{env, fs, io, path::Path};
 
+#[cfg(feature = "sdk")]
 fn icon(dir: &Path, id: &str) -> io::Result<Option<String>> {
     // Match encodeURIComponent in packages/oar/src/brands.ts.
     const URI_COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
@@ -26,6 +30,7 @@ fn icon(dir: &Path, id: &str) -> io::Result<Option<String>> {
     }
 }
 
+#[cfg(feature = "sdk")]
 fn main() -> io::Result<()> {
     let assets = Path::new("assets/upstream");
     let out = env::var_os("OUT_DIR").unwrap();
@@ -51,4 +56,9 @@ fn main() -> io::Result<()> {
         out.join("runtime-brands.json"),
         serde_json::to_vec(&brands)?,
     )
+}
+
+#[cfg(not(feature = "sdk"))]
+fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
 }

@@ -2,6 +2,8 @@
 use crate::*;
 use serde_json::{Value, json};
 
+mod fields;
+pub(crate) use fields::{identifier, key, text};
 mod abort;
 mod host_requests;
 mod questions;
@@ -11,19 +13,6 @@ pub use questions::*;
 pub use wire::{Packet, Projector};
 pub mod codex;
 
-pub(crate) fn text(v: &Value, key: &str) -> Option<String> {
-    v.get(key)?.as_str().map(str::to_owned)
-}
-pub(crate) fn key<'a>(v: &'a Value, key: &str) -> &'a str {
-    v.get(key).and_then(Value::as_str).unwrap_or("")
-}
-pub(crate) fn identifier(id: &Value) -> String {
-    if let Some(s) = id.as_str() {
-        s.into()
-    } else {
-        id.to_string()
-    }
-}
 pub(crate) fn list(v: &Value) -> &[Value] {
     v.as_array().map_or(&[], Vec::as_slice)
 }

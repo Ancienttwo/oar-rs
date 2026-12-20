@@ -30,55 +30,329 @@ name = "oar"
 [[bin]]
 name = "oar"
 path = "src/bin/oar.rs"
+required-features = ["sdk"]
 
 [features]
-default = []
-dsh-sqlite = ["dep:rusqlite"]
+default = ["sdk"]
+# Record types, diagnostics and redaction remain available without either feature.
+text = [
+    "dep:futures-util", "dep:nix", "dep:process-wrap", "dep:tokio",
+    "dep:tokio-util", "dep:uuid",
+]
+sdk = [
+    "text", "tokio/full", "uuid/v7", "uuid/serde", "nix/term", "nix/user",
+    # Build the vendored agent catalog only for the full SDK.
+    "dep:percent-encoding", "dep:serde_json",
+    "dep:aes-gcm", "dep:async-trait", "dep:axum", "dep:base64", "dep:chrono", "dep:clap",
+    "dep:getrandom", "dep:iana-time-zone", "dep:indexmap", "dep:reqwest", "dep:rpassword",
+    "dep:semver", "dep:serde_yaml_ng", "dep:sha2", "dep:subtle", "dep:tempfile",
+    "dep:tokio-tungstenite", "dep:vt100", "dep:which", "dep:zeroize",
+]
+dsh-sqlite = ["sdk", "dep:rusqlite"]
 
 [dependencies]
-async-trait = "0.1"
-aes-gcm = "0.10"
-sha2 = "0.10"
-zeroize = "1"
-vt100 = "0.16"
-iana-time-zone = "0.1"
-axum = "0.8"
-base64 = "0.22"
-chrono = { version = "0.4", features = ["serde"] }
-clap = { version = "4", features = ["derive", "env"] }
-futures-util = "0.3"
-getrandom = "0.3"
-subtle = "2.6"
-indexmap = {version="2",features=["serde"]}
+async-trait = { version = "0.1", optional = true }
+aes-gcm = { version = "0.10", optional = true }
+sha2 = { version = "0.10", optional = true }
+zeroize = { version = "1", optional = true }
+vt100 = { version = "0.16", optional = true }
+iana-time-zone = { version = "0.1", optional = true }
+axum = { version = "0.8", optional = true }
+base64 = { version = "0.22", optional = true }
+chrono = { version = "0.4", features = ["serde"], optional = true }
+clap = { version = "4", features = ["derive", "env"], optional = true }
+futures-util = { version = "0.3", optional = true }
+getrandom = { version = "0.3", optional = true }
+subtle = { version = "2.6", optional = true }
+indexmap = { version = "2", features = ["serde"], optional = true }
 parking_lot = "0.12"
 regex = "1"
-semver = "1"
+semver = { version = "1", optional = true }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 serde_with = { version = "3", features = ["macros"] }
-tempfile = "3"
+tempfile = { version = "3", optional = true }
 thiserror = "2"
-tokio = { version = "1", features = ["full"] }
-tokio-util = {version="0.7", features=["codec","rt"]}
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"], optional = true }
+tokio-util = { version = "0.7", features = ["codec", "rt"], optional = true }
 url = "2"
 percent-encoding = "2"
-reqwest = {version="0.12",default-features=false,features=["rustls-tls","stream","json"]}
-tokio-tungstenite = {version="0.28", features=["rustls-tls-webpki-roots"]}
-uuid =  { version = "1", features = ["v4","v7","serde"] }
-which = "8"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"], optional = true }
+tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"], optional = true }
+uuid = { version = "1", features = ["v4"], optional = true }
 rusqlite = { version = "0.37", features = ["bundled"], optional = true }
-serde_yaml_ng = "0.10.0"
+serde_yaml_ng = { version = "0.10.0", optional = true }
+
+[target.'cfg(not(windows))'.dependencies]
+which = { version = "8", optional = true }
 
 [target.'cfg(unix)'.dependencies]
-nix = {version="0.30",features=["signal","process","fs","user","term"]}
+nix = { version = "0.30", features = ["signal", "process", "fs"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
-rpassword = "7.4"
-process-wrap = { version = "11.1.0", default-features = false, features = ["tokio1", "job-object", "kill-on-drop"] }
+# Both clients resolve package-manager shims on Windows.
+which = "8"
+rpassword = { version = "7.4", optional = true }
+process-wrap = { version = "11.1.0", default-features = false, features = ["tokio1", "job-object", "kill-on-drop"], optional = true }
+
+[dev-dependencies]
+which = "8"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time"] }
 
 [build-dependencies]
-percent-encoding = "2"
-serde_json = { version = "1", features = ["preserve_order"] }
+percent-encoding = { version = "2", optional = true }
+serde_json = { version = "1", features = ["preserve_order"], optional = true }
 
 [profile.dev]
 debug = 1
+
+[[example]]
+name = "codex_open"
+required-features = ["sdk"]
+
+[[example]]
+name = "offline"
+required-features = ["sdk"]
+
+[[example]]
+name = "pi_open"
+required-features = ["sdk"]
+
+[[example]]
+name = "probe"
+required-features = ["sdk"]
+
+# Skip SDK-only integration binaries when testing a smaller feature set.
+
+[[test]]
+name = "account"
+required-features = ["sdk"]
+
+[[test]]
+name = "acp"
+required-features = ["sdk"]
+
+[[test]]
+name = "acp_approvals"
+required-features = ["sdk"]
+
+[[test]]
+name = "acp_replay"
+required-features = ["sdk"]
+
+[[test]]
+name = "acp_startup"
+required-features = ["sdk"]
+
+[[test]]
+name = "acp_steer"
+required-features = ["sdk"]
+
+[[test]]
+name = "acp_terminals"
+required-features = ["sdk"]
+
+[[test]]
+name = "agents"
+required-features = ["sdk"]
+
+[[test]]
+name = "approvals"
+required-features = ["sdk"]
+
+[[test]]
+name = "catalog"
+required-features = ["sdk"]
+
+[[test]]
+name = "claude_approvals"
+required-features = ["sdk"]
+
+[[test]]
+name = "cli"
+required-features = ["sdk"]
+
+[[test]]
+name = "codex"
+required-features = ["sdk"]
+
+[[test]]
+name = "codex_approvals"
+required-features = ["sdk"]
+
+[[test]]
+name = "codex_history"
+required-features = ["sdk"]
+
+[[test]]
+name = "codex_replay"
+required-features = ["sdk"]
+
+[[test]]
+name = "cursor"
+required-features = ["sdk"]
+
+[[test]]
+name = "cybion"
+required-features = ["sdk"]
+
+[[test]]
+name = "dsh"
+required-features = ["sdk"]
+
+[[test]]
+name = "durable"
+required-features = ["sdk"]
+
+[[test]]
+name = "factories"
+required-features = ["sdk"]
+
+[[test]]
+name = "factory"
+required-features = ["sdk"]
+
+[[test]]
+name = "installation"
+required-features = ["sdk"]
+
+[[test]]
+name = "inventory"
+required-features = ["sdk"]
+
+[[test]]
+name = "kernel"
+required-features = ["sdk"]
+
+[[test]]
+name = "kimi"
+required-features = ["sdk"]
+
+[[test]]
+name = "maintenance"
+required-features = ["sdk"]
+
+[[test]]
+name = "mcp"
+required-features = ["sdk"]
+
+[[test]]
+name = "models"
+required-features = ["sdk"]
+
+[[test]]
+name = "morph"
+required-features = ["sdk"]
+
+[[test]]
+name = "muse"
+required-features = ["sdk"]
+
+[[test]]
+name = "muse_approvals"
+required-features = ["sdk"]
+
+[[test]]
+name = "native_clients"
+required-features = ["sdk"]
+
+[[test]]
+name = "native_codex"
+required-features = ["sdk"]
+
+[[test]]
+name = "native_messages"
+required-features = ["sdk"]
+
+[[test]]
+name = "opencode_sessions"
+required-features = ["sdk"]
+
+[[test]]
+name = "orientation"
+required-features = ["sdk"]
+
+[[test]]
+name = "pi_auth"
+required-features = ["sdk"]
+
+[[test]]
+name = "pi_replay"
+required-features = ["sdk"]
+
+[[test]]
+name = "providers"
+required-features = ["sdk"]
+
+[[test]]
+name = "public_api"
+required-features = ["sdk"]
+
+[[test]]
+name = "realtime"
+required-features = ["sdk"]
+
+[[test]]
+name = "redaction"
+required-features = ["sdk"]
+
+[[test]]
+name = "reference_views"
+required-features = ["sdk"]
+
+[[test]]
+name = "reset"
+required-features = ["sdk"]
+
+[[test]]
+name = "reset_screens"
+required-features = ["sdk"]
+
+[[test]]
+name = "runtime_author"
+required-features = ["sdk"]
+
+[[test]]
+name = "serve"
+required-features = ["sdk"]
+
+[[test]]
+name = "session"
+required-features = ["sdk"]
+
+[[test]]
+name = "shell"
+required-features = ["sdk"]
+
+[[test]]
+name = "standalone"
+required-features = ["sdk"]
+
+[[test]]
+name = "stream"
+required-features = ["sdk"]
+
+[[test]]
+name = "stream_replay"
+required-features = ["sdk"]
+
+[[test]]
+name = "text_clients"
+required-features = ["text"]
+
+[[test]]
+name = "usage"
+required-features = ["sdk"]
+
+[[test]]
+name = "views"
+required-features = ["sdk"]
+
+[[test]]
+name = "windows_probe"
+required-features = ["sdk"]
+
+[[test]]
+name = "wire"
+required-features = ["sdk"]

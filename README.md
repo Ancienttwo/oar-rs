@@ -148,7 +148,15 @@ async fn main() -> Result<()> {
 
 Query [models and capabilities](https://github.com/botiverse/oar/blob/88c59607/docs/spec/runtime-matrix.md), check account usage and inspect configured tools. The SDK also supports [OpenCode session listing](docs/guide.md#native-opencode-sessions) and [Codex history](docs/guide.md#native-codex-history-and-controls) without resuming a session.
 
-For warm ACP, Claude Code and Codex processes with host tools disabled, see [text clients](docs/guide.md#text-clients) on the development branch.
+### Text clients
+
+If your application only needs warm ACP, Claude Code or Codex processes, enable [`text`](docs/guide.md#text-clients) on the development branch. This keeps the subprocess supervisor, cancellation and diagnostic redaction. It skips the OAR CLI, runtime registry, account management and network clients.
+
+```toml
+[dependencies]
+oar = { git = "https://github.com/botiverse/oar-rs.git", branch = "main", default-features = false, features = ["text"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
 
 ## CLI
 

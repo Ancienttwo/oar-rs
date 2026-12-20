@@ -1,9 +1,10 @@
 //! Local discovery never logs in, updates packages or calls a provider.
+use crate::executable::{bare, search_path};
+pub(crate) use crate::executable::{env_value, resolve_bin};
 use crate::{process::Launch, *};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
-    ffi::OsString,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -111,19 +112,6 @@ pub struct ProbeOptions {
     pub env: Environment,
     pub timeout: Option<Duration>,
 }
-pub(crate) fn env_value(env: &Environment, key: &str) -> Option<OsString> {
-    #[cfg(windows)]
-    let value = env
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case(key))
-        .map(|(_, value)| value);
-    #[cfg(not(windows))]
-    let value = env.get(key);
-    match value {
-        Some(v) => v.as_ref().map(OsString::from),
-        None => std::env::var_os(key),
-    }
-}
 /// Set or explicitly unset a variable before passing Environment to Command.
 /// Windows folds names, so a later "Path" entry could otherwise mask "PATH".
 pub(crate) fn set_env_value(env: &mut Environment, key: &str, value: impl Into<Option<String>>) {
@@ -169,30 +157,6 @@ mod paths;
 pub use paths::*;
 mod cache;
 pub use cache::clear_installation_cache;
-fn search_path(env: &Environment) -> Option<OsString> {
-    let paths = env_value(env, "PATH")?;
-    // An empty PATH entry also names the current directory on POSIX.
-    let mut dirs = std::env::split_paths(&paths)
-        .filter(|p| p.is_absolute())
-        .peekable();
-    dirs.peek()?;
-    std::env::join_paths(dirs).ok()
-}
-fn bare(program: &Path) -> bool {
-    program.file_name() == Some(program.as_os_str())
-}
-pub(crate) fn resolve_bin(program: &Path, env: &Environment) -> Option<PathBuf> {
-    let paths = if program.is_absolute() {
-        OsString::new()
-    } else if bare(program) {
-        search_path(env)?
-    } else {
-        return None;
-    };
-    which::which_in(program, Some(paths), Path::new(""))
-        .ok()
-        .filter(|p| p.is_absolute())
-}
 fn locate(id: &str, env: &Environment) -> Vec<(PathBuf, Vec<PathBuf>)> {
     if let Some(pinned) = env_value(env, &executable_override(id)).filter(|s| !s.is_empty()) {
         return resolve_bin(Path::new(&pinned), env)

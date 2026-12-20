@@ -12,6 +12,7 @@ pub(crate) struct Child {
     pub stderr: Option<ChildStderr>,
 }
 impl Child {
+    #[cfg(feature = "sdk")]
     pub fn id(&self) -> Option<u32> {
         self.inner.id()
     }

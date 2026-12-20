@@ -61,6 +61,8 @@ For a live session, `experimental_codex_native(&session)` returns a channel on t
 
 This standalone extension is available on the development branch after `oar-v0.155.4`. Pin a Git revision containing [oar::text](../src/runtimes/text/mod.rs) to use it. It shares the native process supervisor with sessions. The host receives only the current answer and no tool callbacks.
 
+The default `sdk` feature includes `text` and the full CLI. For [a text-only dependency](../README.md#text-clients), use `default-features = false, features = ["text"]` and commit `Cargo.lock`. Cargo unifies features for the same dependency. Use `cargo tree -e features -i oar` in the host project to check whether another crate also enables `sdk`. Both configurations use the same transport and reject reverse tool requests. With no features enabled, the crate exposes record types, errors and redaction helpers.
+
 - **ACP** starts the exact executable and arguments you supply. The handshake disables client filesystem and terminal capabilities. Permission requests receive a cancellation, including during startup. Call `prepare()` to prefetch a session. Each call to `session()` claims a fresh conversation and exposes native configuration readback. A prompt consumes that conversation.
 - **Codex** requests a new ephemeral, read-only thread with an empty set of dynamic tools, no environments and no configured MCP servers. Current app-servers support `isolatedDynamicTools`. Older versions may reject or ignore extension fields. Use a version you have verified if isolation is required.
 - **Claude Code** starts with an empty tool list, strict MCP configuration and session persistence disabled. The caller owns the system prompt file. A running process retains its conversation. Close it before switching users or contexts.
@@ -116,6 +118,7 @@ The repository tests use the Rust implementation, upstream recordings, isolated 
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo test --locked --no-default-features --features text
 cargo test --locked --all-features --all-targets
 cargo test --locked --all-features --doc
 cargo doc --locked --all-features --no-deps

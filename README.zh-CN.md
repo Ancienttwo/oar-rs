@@ -148,7 +148,15 @@ async fn main() -> Result<()> {
 
 你还可以查询[模型与运行时能力](https://github.com/botiverse/oar/blob/88c59607/docs/spec/runtime-matrix.md)、账号用量和已配置的工具。查看 [OpenCode 会话列表](docs/guide.zh-CN.md#opencode-原生会话列表)或 [Codex 历史记录](docs/guide.zh-CN.md#codex-历史和原生请求)也无需恢复对话。
 
-需要预热 ACP、Claude Code 或 Codex 进程并关闭宿主工具时，参见开发分支的[纯文本客户端](docs/guide.zh-CN.md#纯文本客户端)。
+### 纯文本客户端
+
+只需要预热 ACP、Claude Code 或 Codex 进程时，可在开发分支上启用 [`text`](docs/guide.zh-CN.md#纯文本客户端)。它保留进程管理、取消和诊断脱敏，跳过 OAR 命令行、运行时注册表、账号管理和网络客户端。
+
+```toml
+[dependencies]
+oar = { git = "https://github.com/botiverse/oar-rs.git", branch = "main", default-features = false, features = ["text"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
 
 ## 命令行
 

@@ -62,13 +62,20 @@ pub fn redact_record(record: &RawEvent) -> RawEvent {
 #[derive(Clone, Default)]
 pub struct Redactor(Arc<RwLock<Vec<String>>>);
 impl Redactor {
-    pub fn from_options(options: &SessionOptions) -> Self {
+    /// Redact sensitive values declared in an environment overlay.
+    pub fn from_env(env: &Environment) -> Self {
         let this = Self::default();
-        for (key, value) in &options.env {
+        for (key, value) in env {
             if let Some(value) = value {
                 this.variable(key, value)
             }
         }
+        this
+    }
+
+    #[cfg(feature = "sdk")]
+    pub fn from_options(options: &SessionOptions) -> Self {
+        let this = Self::from_env(&options.env);
         for server in &options.mcp_servers {
             match server {
                 McpServer::Stdio { env, .. } => {
@@ -95,6 +102,7 @@ impl Redactor {
         this
     }
     /// Shared clients must not accumulate credentials from other sessions.
+    #[cfg(feature = "sdk")]
     pub(crate) fn for_session(&self, id: &str, options: &SessionOptions) -> Self {
         let redactor = Self::from_options(options);
         redactor.remember_runtime(id, &options.env);
@@ -105,6 +113,7 @@ impl Redactor {
     }
     /// Include inherited credentials identified by the runtime's own manifest.
     /// Explicit unsets in the overlay take priority over the parent's values.
+    #[cfg(feature = "sdk")]
     pub fn remember_runtime(&self, id: &str, env: &Environment) {
         let Some(spec) = catalog()
             .runtimes
@@ -239,7 +248,7 @@ impl Redactor {
     }
     /// Diagnostic output can also contain credentials not supplied to this session.
     /// Apply this only to diagnostics and probes, never indiscriminately to native frames.
-    pub(crate) fn diagnostic(&self, value: &str) -> String {
+    pub fn diagnostic(&self, value: &str) -> String {
         static SHAPE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
             regex::Regex::new(r"(?-u:\b(?:sk-[\w-]{16,}|eyJ[\w-]+\.[\w-]+\.[\w-]+))").unwrap()
         });
@@ -271,6 +280,7 @@ impl Redactor {
             _ => {}
         }
     }
+    #[cfg(feature = "sdk")]
     fn diagnostic_value(&self, value: &mut Value) {
         match value {
             Value::String(s) => *s = self.diagnostic(s),
@@ -287,6 +297,7 @@ impl Redactor {
             _ => {}
         }
     }
+    #[cfg(feature = "sdk")]
     pub(crate) fn error(&self, mut error: Error) -> Error {
         use Error::*;
         let clean = |text: &mut String| *text = self.diagnostic(text);
@@ -354,6 +365,7 @@ impl Redactor {
         }
         error
     }
+    #[cfg(feature = "sdk")]
     pub(crate) fn record(&self, mut r: RawEvent) -> RawEvent {
         apply_rules(&mut r);
         if self.0.read().is_empty() {
@@ -419,6 +431,7 @@ impl Redactor {
     // Match the typed payload directly. Rewriting serialized enum tags (for
     // example a key equal to "completed") could make deserialization fail,
     // leaving an entire event unredacted. Correlation IDs remain stable.
+    #[cfg(feature = "sdk")]
     fn event(&self, event: &mut EventBody) {
         use EventBody::*;
         let opt = |s: &mut Option<String>| {
@@ -583,7 +596,24 @@ impl Redactor {
     }
 }
 
-#[cfg(test)]
+#[test]
+fn overlay_redacts_url_credentials_and_authorization_without_a_session() {
+    let env = Environment::from([
+        (
+            "ANTHROPIC_CUSTOM_HEADERS".into(),
+            Some("Authorization: Bearer test-bearer-value".into()),
+        ),
+        (
+            "PROXY_URL".into(),
+            Some("https://someone:example%21value@example.invalid".into()),
+        ),
+    ]);
+    let redactor = Redactor::from_env(&env);
+    let visible = redactor.diagnostic("test-bearer-value example%21value example!value visible");
+    assert_eq!(visible, "[redacted] [redacted] [redacted] visible");
+}
+
+#[cfg(all(test, feature = "sdk"))]
 mod tests {
     use super::*;
     #[test]

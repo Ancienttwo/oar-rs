@@ -1,9 +1,8 @@
 //! One reader per native subprocess. Responses are routed before waking
 //! callers, so notifications in the same OS read keep their wire positions.
-use super::{
-    host_requests::{Approvals, Route},
-    identifier, text,
-};
+#[cfg(feature = "sdk")]
+use super::host_requests::{Approvals, Route};
+use super::{identifier, text};
 use crate::{
     process::{DiagnosticTail, Launch, Message, Process},
     *,
@@ -35,9 +34,11 @@ pub enum Codec {
 pub struct Packet {
     pub method: String,
     pub native: Value,
+    #[cfg(feature = "sdk")]
     pub cancelled_request: Option<String>,
     pub response_to: Option<String>,
     pub error: bool,
+    #[cfg(feature = "sdk")]
     pub at: RecordAt,
 }
 impl Packet {
@@ -45,9 +46,11 @@ impl Packet {
         Self {
             method: method.into(),
             native,
+            #[cfg(feature = "sdk")]
             cancelled_request: None,
             response_to: None,
             error: false,
+            #[cfg(feature = "sdk")]
             at: RecordAt {
                 received_at: Some(now_ms()),
                 ..Default::default()
@@ -55,6 +58,7 @@ impl Packet {
         }
     }
 }
+#[cfg(feature = "sdk")]
 pub trait Projector: Send + 'static {
     fn project(&mut self, packet: &mut Packet) -> Vec<EventBody>;
     fn after(&mut self, _k: &SessionKernel, _packet: &Packet) {}
@@ -62,6 +66,7 @@ pub trait Projector: Send + 'static {
     fn on_request(&mut self, _at: &RecordAt) {}
 }
 pub type Callback = Arc<dyn Fn(&str, &Value) -> Option<Value> + Send + Sync>;
+#[cfg(feature = "sdk")]
 pub type AsyncCallback = Arc<
     dyn Fn(String, Value) -> futures_util::future::BoxFuture<'static, Option<Value>> + Send + Sync,
 >;
@@ -76,15 +81,20 @@ pub type Hook = Arc<dyn Fn(&str, &Value) + Send + Sync>;
 pub struct WireOptions {
     pub codec: Codec,
     pub stream_callback: Option<Hook>,
+    #[cfg(feature = "sdk")]
     pub ack_as_notification: Option<fn(&str) -> bool>,
     pub before: Option<Before>,
     pub stream_session: Option<String>,
     pub filter: Option<Filter>,
     pub reply: Callback,
+    #[cfg(feature = "sdk")]
     pub question: Option<Callback>,
+    #[cfg(feature = "sdk")]
     pub host_approvals: bool,
+    #[cfg(feature = "sdk")]
     pub sync_exit: bool,
     pub notice: Option<Hook>,
+    #[cfg(feature = "sdk")]
     pub asynchronous: Option<AsyncCallback>,
 }
 impl WireOptions {
@@ -92,19 +102,25 @@ impl WireOptions {
         Self {
             codec,
             stream_callback: None,
+            #[cfg(feature = "sdk")]
             ack_as_notification: None,
             before: None,
             stream_session: None,
             filter: None,
             reply: Arc::new(|_, _| None),
+            #[cfg(feature = "sdk")]
             question: None,
+            #[cfg(feature = "sdk")]
             host_approvals: false,
+            #[cfg(feature = "sdk")]
             sync_exit: false,
             notice: None,
+            #[cfg(feature = "sdk")]
             asynchronous: None,
         }
     }
 }
+#[cfg(feature = "sdk")]
 enum Ingress {
     Packet(Packet),
     Request(String, String, Value, RecordAt),
@@ -113,10 +129,9 @@ enum Ingress {
     OutputClosed(watch::Receiver<bool>),
     Exit(process::Exit),
 }
+#[cfg(feature = "sdk")]
 #[derive(Default)]
 struct Sink {
-    // Text clients keep only the current answer, without a session log.
-    packets: Option<Box<dyn Fn(Packet) + Send + Sync>>,
     exited: bool,
     kernel: Option<SessionKernel>,
     projector: Option<Box<dyn Projector>>,
@@ -126,14 +141,9 @@ struct Sink {
     // agent path until the matching answer or withdrawal, including pre-bind frames.
     stream_paths: Option<HashMap<String, Vec<String>>>,
 }
+#[cfg(feature = "sdk")]
 impl Sink {
     fn publish(&mut self, entry: Ingress) {
-        if let Some(listener) = &self.packets {
-            if let Ingress::Packet(packet) = entry {
-                listener(packet);
-            }
-            return;
-        }
         let (Some(kernel), Some(projector)) = (&self.kernel, &mut self.projector) else {
             self.pending.push(entry);
             return;
@@ -257,6 +267,7 @@ impl NativeError {
             ..Self::new(message)
         }
     }
+    #[cfg(feature = "sdk")]
     pub fn refusal(self) -> ResponseBody {
         if self.exited {
             return ResponseBody::rejected(RejectionCode::RuntimeExited, self.message);
@@ -291,7 +302,15 @@ impl Drop for AwaitingReply<'_> {
         self.wire.remove_pending(&self.key);
     }
 }
+enum Destination {
+    Packets(Box<dyn Fn(Packet) + Send + Sync>),
+    #[cfg(feature = "sdk")]
+    Session,
+}
+
 pub struct Wire {
+    // A text client keeps only the current answer, without a session log.
+    destination: Destination,
     process: Arc<Process>,
     options: WireOptions,
     tail: Mutex<Option<tokio::task::JoinHandle<()>>>,
@@ -299,15 +318,19 @@ pub struct Wire {
     stopping: AtomicBool,
     // Closing admission and taking all outstanding calls must be atomic.
     pending: Mutex<Option<HashMap<String, Pending>>>,
+    #[cfg(feature = "sdk")]
     sink: Mutex<Sink>,
+    #[cfg(feature = "sdk")]
     questions: Mutex<HashMap<String, (Value, Value)>>,
+    #[cfg(feature = "sdk")]
     secret_outputs: Mutex<super::questions::SecretOutputs>,
     finished: watch::Receiver<bool>,
     redactor: Redactor,
 }
 impl Wire {
+    #[cfg(feature = "sdk")]
     pub fn open(launch: Launch, options: WireOptions) -> Result<Arc<Self>> {
-        Self::open_with_sink(launch, options, Sink::default())
+        Self::open_with_sink(launch, options, Destination::Session)
     }
 
     pub(super) fn stream_packets(
@@ -315,31 +338,35 @@ impl Wire {
         options: WireOptions,
         callback: impl Fn(Packet) + Send + Sync + 'static,
     ) -> Result<Arc<Self>> {
-        Self::open_with_sink(
-            launch,
-            options,
-            Sink {
-                packets: Some(Box::new(callback)),
-                ..Default::default()
-            },
-        )
+        Self::open_with_sink(launch, options, Destination::Packets(Box::new(callback)))
     }
 
-    fn open_with_sink(launch: Launch, options: WireOptions, mut sink: Sink) -> Result<Arc<Self>> {
+    fn open_with_sink(
+        launch: Launch,
+        options: WireOptions,
+        destination: Destination,
+    ) -> Result<Arc<Self>> {
         let (process, mut incoming) = Process::open(&launch)?;
-        let stream_paths = (options.codec == Codec::Stream).then(HashMap::new);
         let (finish, finished) = watch::channel(false);
-        sink.approvals = options.host_approvals.then(Box::<Approvals>::default);
-        sink.stream_paths = stream_paths;
+        #[cfg(feature = "sdk")]
+        let sink = Sink {
+            approvals: options.host_approvals.then(Box::<Approvals>::default),
+            stream_paths: (options.codec == Codec::Stream).then(HashMap::new),
+            ..Default::default()
+        };
         let wire = Arc::new(Self {
+            destination,
             process,
             options,
             tail: Mutex::default(),
             counter: AtomicU64::new(1),
             stopping: AtomicBool::new(false),
             pending: Mutex::new(Some(HashMap::new())),
+            #[cfg(feature = "sdk")]
             sink: Mutex::new(sink),
+            #[cfg(feature = "sdk")]
             questions: Default::default(),
+            #[cfg(feature = "sdk")]
             secret_outputs: Mutex::default(),
             finished,
             redactor: launch.redactor,
@@ -366,7 +393,9 @@ impl Wire {
                         }
                         _ => this.frame(Packet::new("unparsed", Value::String(line))),
                     },
-                    Message::OutputClosed => {
+                    Message::OutputClosed =>
+                    {
+                        #[cfg(feature = "sdk")]
                         if this.options.sync_exit {
                             this.sink
                                 .lock()
@@ -402,7 +431,10 @@ impl Wire {
                         if let Some(task) = tail {
                             let _ = task.await;
                         }
-                        this.sink.lock().publish(Ingress::Exit(exit));
+                        #[cfg(feature = "sdk")]
+                        if matches!(this.destination, Destination::Session) {
+                            this.sink.lock().publish(Ingress::Exit(exit));
+                        }
                         break;
                     }
                 }
@@ -419,6 +451,9 @@ impl Wire {
         }
         result
     }
+}
+#[cfg(feature = "sdk")]
+impl Wire {
     pub fn kernel(&self, id: &str, o: &SessionOptions) -> SessionKernel {
         SessionKernel::build(id.to_owned(), self.redactor.clone(), o.retained_bytes)
     }
@@ -452,8 +487,14 @@ impl Wire {
             .lock()
             .publish(Ingress::Answer(id.into(), native, at))
     }
+}
+impl Wire {
     pub fn frame(&self, packet: Packet) {
-        self.sink.lock().publish(Ingress::Packet(packet))
+        match &self.destination {
+            Destination::Packets(listener) => listener(packet),
+            #[cfg(feature = "sdk")]
+            Destination::Session => self.sink.lock().publish(Ingress::Packet(packet)),
+        }
     }
     pub async fn send(&self, msg: &Value) -> Result<()> {
         let mut owned;
@@ -572,7 +613,7 @@ impl Wire {
             self.options.codec,
             Codec::Stream | Codec::Droid | Codec::Pi | Codec::Bottega | Codec::Dsh
         ) {
-            json!(new_id())
+            json!(uuid::Uuid::new_v4().to_string())
         } else {
             json!(n)
         };
@@ -604,6 +645,7 @@ impl Wire {
         self.request(method, params, false, None, Duration::from_secs(30))
             .await
     }
+    #[cfg(feature = "sdk")]
     pub async fn step(&self, method: &str, params: Value) -> Reply {
         self.request(method, params, true, None, Duration::from_secs(60))
             .await
@@ -628,10 +670,12 @@ impl Wire {
         budget: Duration,
         fixed: Option<&str>,
     ) -> Reply {
+        #[cfg(feature = "sdk")]
         let started = std::time::Instant::now();
         let call = self
             .request_untraced(method, params, emit, response_to, budget, fixed)
             .await;
+        #[cfg(feature = "sdk")]
         if self.options.codec == Codec::Rpc {
             crate::telemetry::response(
                 method,
@@ -690,6 +734,7 @@ impl Wire {
     }
     /// Update adapter state synchronously at the reply's position on the wire.
     /// Notifications in the same buffer may already finish the turn.
+    #[cfg(feature = "sdk")]
     pub async fn observed(
         &self,
         method: &str,
@@ -720,6 +765,7 @@ impl Wire {
         .await
     }
     /// The eventual response is turn evidence, not the control acknowledgement.
+    #[cfg(feature = "sdk")]
     pub async fn begin_call(
         &self,
         method: &str,
@@ -817,6 +863,7 @@ impl Wire {
                 self.stop();
                 return;
             }
+            #[cfg(feature = "sdk")]
             if ty == "control_cancel_request" {
                 self.questions
                     .lock()
@@ -848,7 +895,7 @@ impl Wire {
         } else if matches!(codec, Codec::Pi | Codec::Bottega | Codec::Dsh) {
             if ty == "response" || ty == "reply" || ty == "error" {
                 let key = identifier(&msg["id"]);
-                if matches!(codec, Codec::Bottega | Codec::Dsh) {
+                if codec == Codec::Bottega || codec == Codec::Dsh {
                     let error = msg.get("result").is_none();
                     let mut data = msg[if error { "error" } else { "result" }].clone();
                     if error && codec == Codec::Dsh && data.is_object() {
@@ -866,7 +913,7 @@ impl Wire {
                 }
             }
         } else if let Some(method) = text(&msg, "method") {
-            let mut params = msg.get("params").cloned().unwrap_or_else(|| json!({}));
+            let params = msg.get("params").cloned().unwrap_or_else(|| json!({}));
             if !msg["id"].is_null() {
                 self.reverse(
                     msg["id"].clone(),
@@ -876,6 +923,7 @@ impl Wire {
                 .await;
                 return;
             }
+            #[cfg(feature = "sdk")]
             if codec == Codec::Rpc && self.options.host_approvals && method == "$/cancel_request" {
                 let mut sink = self.sink.lock();
                 if let Some(id @ (Value::String(_) | Value::Number(_))) = params.get("requestId")
@@ -888,9 +936,15 @@ impl Wire {
                 }
                 return;
             }
-            if method == "rawResponseItem/completed" && codec == Codec::Codex {
-                self.secret_outputs.lock().scrub(&mut params)
-            }
+            #[cfg(feature = "sdk")]
+            let params = {
+                let mut params = params;
+                if method == "rawResponseItem/completed" && codec == Codec::Codex {
+                    self.secret_outputs.lock().scrub(&mut params)
+                }
+                params
+            };
+            #[cfg(feature = "sdk")]
             let cancelled_request = if method == "serverRequest/resolved"
                 && (params["requestId"].is_string() || params["requestId"].is_number())
             {
@@ -902,8 +956,12 @@ impl Wire {
             if let Some(hook) = &self.options.notice {
                 hook(&method, &params)
             }
-            let mut p = Packet::new(method, if codec == Codec::Droid { msg } else { params });
-            p.cancelled_request = cancelled_request;
+            let p = Packet::new(method, if codec == Codec::Droid { msg } else { params });
+            #[cfg(feature = "sdk")]
+            let p = Packet {
+                cancelled_request,
+                ..p
+            };
             self.notification(p);
             return;
         } else if !msg["id"].is_null()
@@ -927,6 +985,28 @@ impl Wire {
         self.notification(Packet::new(kind, msg));
     }
     async fn reverse(self: &Arc<Self>, id: Value, method: String, params: Value) {
+        match &self.destination {
+            Destination::Packets(_) => {
+                // Text clients never enqueue a host request, even if a downstream
+                // dependency also enables the SDK.
+                let reply = (self.options.reply)(&method, self.reply_data(&params)).unwrap_or_else(
+                    || json!({"error":{"code":-32601,"message":"unsupported request"}}),
+                );
+                let _ = self.write_reply(id, reply).await;
+            }
+            #[cfg(feature = "sdk")]
+            Destination::Session => self.reverse_session(id, method, params).await,
+        }
+    }
+    fn reply_data<'a>(&self, params: &'a Value) -> &'a Value {
+        match self.options.codec {
+            Codec::Stream => &params["request"],
+            Codec::Droid => &params["params"],
+            _ => params,
+        }
+    }
+    #[cfg(feature = "sdk")]
+    async fn reverse_session(self: &Arc<Self>, id: Value, method: String, params: Value) {
         if self.options.ack_as_notification.is_some_and(|f| f(&method)) {
             if self.write_reply(id, json!({"result":{}})).await.is_ok() {
                 self.notification(Packet::new(method, params))
@@ -981,13 +1061,7 @@ impl Wire {
             received_at: now,
             ..Default::default()
         };
-        let data = if self.options.codec == Codec::Stream {
-            &params["request"]
-        } else if self.options.codec == Codec::Droid {
-            &params["params"]
-        } else {
-            &params
-        };
+        let data = self.reply_data(&params);
         let question = self
             .options
             .question
@@ -1037,6 +1111,7 @@ impl Wire {
                 .publish(Ingress::Answer(key, self.recorded_reply(id, reply), at))
         }
     }
+    #[cfg(feature = "sdk")]
     fn recorded_reply(&self, id: Value, mut reply: Value) -> Value {
         match self.options.codec {
             Codec::Rpc => reply.get("result").cloned().unwrap_or(reply),
@@ -1068,6 +1143,9 @@ impl Wire {
         }
         self.send(&msg).await
     }
+}
+#[cfg(feature = "sdk")]
+impl Wire {
     pub(super) fn host_approvals(&self) -> bool {
         self.options.host_approvals
     }
@@ -1138,6 +1216,8 @@ impl Wire {
         self.write_reply(native_id.clone(), wire).await?;
         Ok(self.recorded_reply(native_id, recorded))
     }
+}
+impl Wire {
     pub(super) fn is_alive(&self) -> bool {
         !self.stopping.load(Ordering::Acquire) && !self.process.exited()
     }
@@ -1165,6 +1245,9 @@ impl Wire {
         }
         Ok(None)
     }
+}
+#[cfg(feature = "sdk")]
+impl Wire {
     pub async fn resources(&self) -> Result<Option<Value>> {
         Ok(self.process.resources().await?.map(|r| json!(r)))
     }
@@ -1174,6 +1257,8 @@ impl Wire {
     pub fn root_pid(&self) -> u32 {
         self.process.pid
     }
+}
+impl Wire {
     pub fn stop(&self) {
         self.stopping.store(true, Ordering::Release);
         self.process.stop()
@@ -1191,7 +1276,7 @@ mod tests {
             let launch = Launch::new("/bin/sh")
                 .cwd(dir.path())
                 .args(["-c", "exec 0<&-; : > closed; exec /bin/sleep 8"]);
-            let wire = Wire::open(launch, WireOptions::new(codec)).unwrap();
+            let wire = Wire::stream_packets(launch, WireOptions::new(codec), |_| {}).unwrap();
             timeout(Duration::from_secs(3), async {
                 while !dir.path().join("closed").is_file() {
                     tokio::time::sleep(Duration::from_millis(10)).await;

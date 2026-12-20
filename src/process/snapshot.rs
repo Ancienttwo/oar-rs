@@ -136,12 +136,14 @@ impl Table {
             }
         }
     }
+    #[cfg(any(test, feature = "sdk"))]
     fn root_group(&self, root: u32, pid: u32) -> bool {
         self.0
             .get(&root)
             .zip(self.0.get(&pid))
             .is_some_and(|(r, p)| r.group > 1 && r.group == p.group)
     }
+    #[cfg(any(test, feature = "sdk"))]
     fn turn_targets(&self, root: u32, before: &Self) -> std::result::Result<HashSet<u32>, String> {
         if !self.matches(root, before) {
             return Err("the app-server is not the same process in both reads".into());
@@ -162,6 +164,7 @@ impl Table {
         });
         Ok(targets)
     }
+    #[cfg(any(test, feature = "sdk"))]
     fn revalidate(
         &self,
         root: u32,
@@ -254,6 +257,7 @@ fn signal(table: &Table, targets: &HashSet<u32>) -> SessionCleanup {
     }
 }
 
+#[cfg(feature = "sdk")]
 pub(crate) async fn end_turn(root: u32, before: &Table, snapshot: &Table) -> SessionCleanup {
     let targets = match snapshot.turn_targets(root, before) {
         Ok(t) => t,

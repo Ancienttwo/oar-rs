@@ -29,7 +29,14 @@ use windows_job::Child;
 #[cfg(any(windows, test))]
 mod windows_shim;
 
-const QUERY_LIMIT: usize = 8 * 1024 * 1024;
+#[cfg(any(
+    feature = "sdk",
+    all(unix, not(target_os = "linux")),
+    all(test, windows)
+))]
+mod capture;
+#[cfg(feature = "sdk")]
+pub(crate) use capture::wait_with_pipes;
 const ERROR_TAIL: usize = 8192;
 const FRAME_LIMIT: usize = 64 * 1024 * 1024;
 #[derive(Clone)]
@@ -62,16 +69,14 @@ impl Launch {
     }
     pub fn env(mut self, env: &Environment) -> Self {
         self.env.extend(env.clone());
-        self.redactor = Redactor::from_options(&SessionOptions {
-            env: env.clone(),
-            ..SessionOptions::default()
-        });
+        self.redactor = Redactor::from_env(env);
         self
     }
     pub fn cwd(mut self, path: &Path) -> Self {
         self.cwd = Some(path.into());
         self
     }
+    #[cfg(feature = "sdk")]
     pub fn with_options(mut self, opts: &SessionOptions) -> Self {
         self.cwd = Some(opts.cwd.clone());
         self.env.extend(opts.env.clone());
@@ -144,48 +149,6 @@ impl Launch {
             ))
         })
     }
-    pub async fn capture(&self, limit: Duration, input: Option<&[u8]>) -> Result<Output> {
-        let (mut child, mut group) = self.spawn()?;
-        let (mut stdin, stdout, stderr) = (
-            child.stdin.take().unwrap(),
-            child.stdout.take().unwrap(),
-            child.stderr.take().unwrap(),
-        );
-        let pipes = async move {
-            let feed = async move {
-                if let Some(input) = input {
-                    stdin.write_all(input).await?;
-                }
-                drop(stdin);
-                Ok::<(), Error>(())
-            };
-            tokio::try_join!(read_capped(stdout), read_capped(stderr), feed)
-        };
-        let wait = async {
-            let status = timeout(limit, child.wait())
-                .await
-                .map_err(|_| Error::timeout("runtime query"))??;
-            group.kill();
-            Ok(status)
-        };
-        match wait_with_pipes(wait, pipes).await {
-            Ok((status, Some((stdout, stderr, ())))) => Ok(Output {
-                success: status.success(),
-                code: status.code(),
-                stdout: self.redactor.diagnostic(&String::from_utf8_lossy(&stdout)),
-                stderr: self.redactor.diagnostic(&String::from_utf8_lossy(&stderr)),
-            }),
-            Ok((status, None)) => Err(Error::protocol(format!(
-                "OUTPUT_INCOMPLETE: runtime query {status}, {HELD_PIPES}"
-            ))),
-            Err(error) => {
-                group.kill();
-                let _ = child.start_kill();
-                let _ = timeout(Duration::from_secs(2), child.wait()).await;
-                Err(error)
-            }
-        }
-    }
 }
 
 // Root termination and pipe EOF are independent. Start a single deadline at
@@ -193,39 +156,6 @@ impl Launch {
 // closes our descriptors without leaving background reader tasks behind.
 pub(crate) const PIPE_CLOSE: Duration = Duration::from_millis(400);
 const HELD_PIPES: &str = "pipes still open after root exit, output may be incomplete";
-pub(crate) async fn wait_with_pipes<T, U>(
-    wait: impl Future<Output = Result<T>>,
-    pipes: impl Future<Output = Result<U>>,
-) -> Result<(T, Option<U>)> {
-    tokio::pin!(wait, pipes);
-    tokio::select! {
-        status = &mut wait => {
-            let status = status?;
-            Ok((status, timeout(PIPE_CLOSE, pipes).await.ok().transpose()?))
-        }
-        result = &mut pipes => {
-            let result = result?;
-            Ok((wait.await?, Some(result)))
-        }
-    }
-}
-async fn read_capped(reader: impl AsyncRead + Unpin) -> Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    reader
-        .take(QUERY_LIMIT as u64 + 1)
-        .read_to_end(&mut bytes)
-        .await?;
-    if bytes.len() > QUERY_LIMIT {
-        return Err(Error::protocol("runtime query exceeded output limit"));
-    }
-    Ok(bytes)
-}
-pub(crate) struct Output {
-    pub success: bool,
-    pub code: Option<i32>,
-    pub stdout: String,
-    pub stderr: String,
-}
 /// Only signal groups we created, never a PID supplied by a provider.
 pub(crate) struct OwnedGroup {
     #[cfg(not(windows))]
@@ -284,8 +214,10 @@ pub(crate) enum Message {
 }
 #[cfg(unix)]
 mod guardian;
+#[cfg(any(unix, feature = "sdk"))]
 pub(crate) mod snapshot;
 pub(crate) struct Process {
+    #[cfg(any(unix, feature = "sdk"))]
     pub(crate) pid: u32,
     stdin: tokio::sync::Mutex<Option<ChildStdin>>,
     cancel: CancellationToken,
@@ -294,6 +226,7 @@ pub(crate) struct Process {
     family: Arc<snapshot::family::Family>,
     #[cfg(unix)]
     guardian: Arc<guardian::Guardian>,
+    #[cfg(any(feature = "sdk", all(test, unix)))]
     terminate: CancellationToken,
 }
 impl Drop for Process {
@@ -350,6 +283,7 @@ async fn tail(mut reader: impl AsyncRead + Unpin, tail: Arc<Mutex<DiagnosticTail
 impl Process {
     pub fn open(launch: &Launch) -> Result<(Arc<Self>, mpsc::UnboundedReceiver<Message>)> {
         let (mut child, mut group) = launch.spawn()?;
+        #[cfg(any(unix, feature = "sdk"))]
         let pid = child
             .id()
             .ok_or_else(|| Error::protocol("missing child pid"))?;
@@ -365,9 +299,11 @@ impl Process {
         let guardian = Arc::new(guardian::Guardian::start(pid, &stdin));
         let terminate = CancellationToken::new();
         let own = Arc::new(Self {
+            #[cfg(any(unix, feature = "sdk"))]
             pid,
             #[cfg(unix)]
             guardian: guardian.clone(),
+            #[cfg(any(feature = "sdk", all(test, unix)))]
             terminate: terminate.clone(),
             stdin: tokio::sync::Mutex::new(Some(stdin)),
             cancel: cancel.clone(),
@@ -496,6 +432,7 @@ impl Process {
             self.family.capture(self.pid).await;
         }
     }
+    #[cfg(any(feature = "sdk", all(test, unix)))]
     pub async fn terminate(&self) -> Result<Exit> {
         self.terminate.cancel();
         if let Ok(Some(exit)) = timeout(Duration::from_secs(2), self.wait()).await {
@@ -538,6 +475,7 @@ impl Process {
             .clone();
         result.ok_or_else(|| Error::protocol("missing child exit"))
     }
+    #[cfg(feature = "sdk")]
     pub async fn resources(&self) -> Result<Option<SessionResources>> {
         if self.exit.borrow().is_some() {
             return Ok(None);
@@ -595,18 +533,22 @@ impl Process {
 
 /// Installer output is diagnostic. Keep draining after reaching the limit so
 /// verbose package managers can finish and still report their final error.
+#[cfg(feature = "sdk")]
 pub(crate) struct IsolatedOutput {
     pub code: Option<i32>,
     pub timed_out: bool,
     pub output: String,
 }
 #[derive(Default)]
+#[cfg(feature = "sdk")]
 struct InstallerTail {
     bytes: std::collections::VecDeque<u8>,
     partial: bool,
     complete: bool,
 }
+#[cfg(feature = "sdk")]
 type OutputObserver<'a> = &'a (dyn Fn(bool, &str) -> bool + Sync);
+#[cfg(feature = "sdk")]
 impl InstallerTail {
     const CAP: usize = 1024 * 1024;
     fn push(&mut self, bytes: &[u8]) {
@@ -685,6 +627,7 @@ impl InstallerTail {
         redactor.diagnostic(&String::from_utf8_lossy(bytes))
     }
 }
+#[cfg(feature = "sdk")]
 impl Launch {
     pub async fn isolated(
         &self,
@@ -750,9 +693,10 @@ impl Launch {
     }
 }
 
+#[cfg(feature = "sdk")]
 pub(crate) mod terminal;
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, feature = "sdk"))]
 mod tests {
     use super::*;
     use std::os::unix::process::CommandExt;

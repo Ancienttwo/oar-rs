@@ -53,6 +53,8 @@ Codex 和 Muse 的显式审批策略优先于 `native_permissions = Some("inheri
 
 独立仓库在 `oar-v0.155.4` 之后增加了 [oar::text](../src/runtimes/text/mod.rs)。使用时请固定包含此模块的 Git 提交。它复用会话的进程管理，只向宿主推送当前回复，不提供工具回调。
 
+默认的 `sdk` 功能包含 `text` 和完整命令行。按[最小依赖示例](../README.zh-CN.md#纯文本客户端)设置 `default-features = false, features = ["text"]`，并提交应用的 `Cargo.lock`。Cargo 会合并同一依赖的功能开关。可在宿主项目中运行 `cargo tree -e features -i oar`，检查其他库是否也启用了 `sdk`。两种配置共用同一套通信实现，纯文本客户端始终拒绝宿主工具请求。关闭全部功能时，库仍提供记录类型、错误类型和脱敏函数。
+
 - **ACP** 按宿主指定的路径和参数启动。握手关闭文件与终端能力，收到权限请求时返回取消。可用 `prepare()` 预建会话。每次 `session()` 取得独立对话，支持读取配置和校验模型，发送一次提示后就不能复用该对话。
 - **Codex** 为每次请求创建只读临时线程，指定空工具列表和空环境，关闭已配置的 MCP 服务。旧版可能拒绝或忽略 `isolatedDynamicTools` 等扩展字段。需要隔离时请使用经过验证的版本。
 - **Claude Code** 使用空工具列表、严格 MCP 配置并关闭会话持久化。宿主保管系统提示文件。运行中的进程仍保留上下文，切换用户或上下文前应关闭它。
@@ -92,6 +94,7 @@ Rust 库和命令行工具的构建、启动都不需要 Node.js。发布包不�
 
 ```sh
 cargo test --locked --test standalone
+cargo test --locked --no-default-features --features text
 cargo test --locked --all-features --all-targets
 cargo test --locked --doc
 ```

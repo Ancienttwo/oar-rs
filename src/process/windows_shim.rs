@@ -2,7 +2,7 @@
 //! The wrapper is data. Do not execute its commands or expand arbitrary variables.
 use crate::{
     Environment,
-    installation::{env_value, resolve_bin},
+    executable::{env_value, resolve_bin},
 };
 use std::{
     collections::HashSet,
