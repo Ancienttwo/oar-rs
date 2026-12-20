@@ -9,7 +9,7 @@ Use Node.js 24, Rust with rustfmt and esbuild (tested with 0.28.2). Run the foll
 ```sh
 mkdir -p .work/upstream
 git -C .work/upstream init
-git -C .work/upstream fetch --depth=1 https://github.com/botiverse/oar.git 53740badc1d402f097977d866f51a6c22dcb518e
+git -C .work/upstream fetch --depth=1 https://github.com/botiverse/oar.git 82dde9bfbe4e6833085e49cfcde9e8f3e387084f
 git -C .work/upstream checkout --detach FETCH_HEAD
 node scripts/verify-upstream.mjs
 npm install --ignore-scripts --omit=optional --prefix .work/reference @botiverse/oar@0.155.4
@@ -19,7 +19,7 @@ cargo test --locked --test reference_views -- --ignored --nocapture
 
 To reuse another checkout, set `OAR_REFERENCE_SOURCE` to its `packages/oar` directory at the same revision. The build also reads `packages/cli/src` in that checkout. It transpiles TypeScript to `.work/reference/git/dist` and regenerates the MCP tool descriptions in `assets/subagent-tools.json`. Set `OAR_TEST_NODE_BIN` to the directory containing `node` if necessary.
 
-The comparison runs `scripts/compare-views.mjs` and checks each stream against Rust, including session status, usage, reordered replies, child sessions, termination and the host's approval choices on ACP, Claude and Qwen stream-json, Codex app-server and Muse MSP. A mismatch reports the field paths.
+The comparison runs `scripts/compare-views.mjs` and checks each stream against Rust, including session status, usage, reordered replies, Codex settings changes, child sessions, termination and the host's approval choices on ACP, Claude and Qwen stream-json, Codex app-server and Muse MSP. A mismatch reports the field paths.
 
 ## Regenerate the checked-in data
 
