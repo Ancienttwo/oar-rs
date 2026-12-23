@@ -76,6 +76,11 @@ for (const [id,effort] of Object.entries({
     declaration.refusedSessionOptions={...declaration.refusedSessionOptions,effort};
   }
 }
+// The Rust adapter omits Claude's permission flags to inherit native settings.
+const {claude}=catalog;
+for (const declaration of [claude,claude.capabilities,...claude.versions.map(v=>v.capabilities)]) {
+  delete declaration.refusedSessionOptions.nativePermissions;
+}
 write('catalog',{version,defaults,community:community.map(r=>r.id),runtimes:catalog});
 write('runtime-brands',brands);
 write('forms',configForms);
