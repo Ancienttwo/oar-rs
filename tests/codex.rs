@@ -92,7 +92,15 @@ async fn start_config_readback_prompt_native_path_and_preopen_order() {
         .model("test")
         .effort("high")
         .mcp(McpServer::stdio("extra", "local", vec!["arg".into()]))
-        .mcp(McpServer::http("web", "http://localhost:8080/mcp"));
+        .mcp(McpServer::http("web", "http://localhost:8080/mcp"))
+        .mcp(McpServer::Http {
+            name: "host".into(),
+            transport: HttpTransport::Http,
+            url: "http://localhost:8081/mcp".into(),
+            headers: Default::default(),
+            origin: None,
+            approve_tools: true,
+        });
     o.name = Some("named".into());
     o.service_tier = Some("priority".into());
     o.system_prompt = Some("base".into());
@@ -120,7 +128,11 @@ async fn start_config_readback_prompt_native_path_and_preopen_order() {
     );
     assert_eq!(servers["extra"]["disabled_tools"], json!(["other"]));
     assert_eq!(servers["extra"]["command"], "local");
-    assert_eq!(servers["web"]["url"], "http://localhost:8080/mcp");
+    assert_eq!(
+        servers["web"],
+        json!({"url":"http://localhost:8080/mcp","enabled":true})
+    );
+    assert_eq!(servers["host"]["default_tools_approval_mode"], "approve");
     assert_eq!(peer.params("thread/name/set")["name"], "named");
     assert_eq!(s.model().value.as_deref(), Some("test"));
     assert_eq!(s.effort().value.as_deref(), Some("high"));

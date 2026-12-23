@@ -45,6 +45,8 @@ if session.features().configure {
 
 Codex 和 Muse 的显式审批策略优先于 `native_permissions = Some("inherit".into())`。省略审批策略时，`inherit` 会保留厂商的权限设置。工具无需审批的操作仍可执行。需要隔离文件系统或网络时，请使用独立沙箱。
 
+Codex 运行 MCP 工具前如果要求确认，OAR 会拒绝。如果你的 HTTP MCP 服务自己决定每次调用是否允许，可在 `McpServer::Http` 上设置 `approve_tools`，Codex 就会直接运行它的工具。该设置只对这个服务和这个会话生效，其他运行时会忽略它。
+
 宿主模式下，使用 `session.raw_events(Some(&session.start()))` 持续读取记录。只等待回合结束可能导致工具一直等待审批。把发往 `ToApp` 的原生请求类型和内容交给 `approval_of`，展示动作及原生选项，再用**请求 ID** 调用 `session.answer_approval`。工具调用 ID 可能与请求 ID 不同。可通过 `session.features().approvals` 确认是否启用了宿主审批。
 
 - `ApprovalDecision::AllowOnce` 只选择无歧义的单次授权。对于 Codex 的权限申请，仅在当前回合授予请求中的网络和文件系统权限。

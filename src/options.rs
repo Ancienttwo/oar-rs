@@ -47,6 +47,15 @@ pub enum McpServer {
         headers: BTreeMap<String, String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         origin: Option<String>,
+        /// Let Codex run every tool of this server without asking. Set it only
+        /// when the server itself decides about each call. Rules of the user
+        /// that disable a tool still apply. Other runtimes ignore it.
+        #[serde(
+            default,
+            rename = "approveTools",
+            skip_serializing_if = "std::ops::Not::not"
+        )]
+        approve_tools: bool,
     },
     Stdio {
         name: String,
@@ -86,6 +95,7 @@ impl McpServer {
             url: url.into(),
             headers: BTreeMap::new(),
             origin: None,
+            approve_tools: false,
         }
     }
     pub fn name(&self) -> &str {

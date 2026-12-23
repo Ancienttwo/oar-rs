@@ -108,6 +108,7 @@ fn host(name: &str) -> McpServer {
             "Bearer test-mcp-private-marker".into(),
         )]),
         origin: Some("serveMcpTools".into()),
+        approve_tools: false,
     }
 }
 #[tokio::test]

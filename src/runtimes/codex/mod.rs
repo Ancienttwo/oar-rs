@@ -118,6 +118,7 @@ fn mcp_config(o: &SessionOptions, effective: &Value) -> Result<Value> {
                 url,
                 headers,
                 origin,
+                approve_tools,
                 ..
             } => {
                 let mut value = json!({"url":url,"enabled":true});
@@ -127,6 +128,9 @@ fn mcp_config(o: &SessionOptions, effective: &Value) -> Result<Value> {
                 if origin.as_deref() == Some("serveMcpTools") {
                     value["required"] = true.into();
                     value["startup_timeout_sec"] = 30.into()
+                }
+                if *approve_tools {
+                    value["default_tools_approval_mode"] = "approve".into()
                 }
                 value
             }

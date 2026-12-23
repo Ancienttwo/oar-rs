@@ -53,6 +53,8 @@ Set `SessionOptions::approvals` on every open, resume or fork. `Some(ApprovalPol
 
 On Codex and Muse, explicit approval policies take precedence over `native_permissions = Some("inherit".into())`. With approvals omitted, `inherit` preserves native permission settings. Operations that the agent can run without approval may still execute. Use a separate sandbox for filesystem or network isolation.
 
+When Codex asks before it runs an MCP tool, OAR declines the question. If your HTTP MCP server decides about each call itself, set `approve_tools` on `McpServer::Http`, and Codex runs its tools without asking. The setting applies to that server and session only. Other runtimes ignore it.
+
 In host mode, follow `session.raw_events(Some(&session.start()))` while the turn runs. Waiting only for the turn to finish can leave a tool blocked. Read the native `ToApp` request with `approval_of`, show the action and choices, then call `session.answer_approval` with the **request ID**. The tool call ID may differ. `session.features().approvals` reports whether this control is active.
 
 - `ApprovalDecision::AllowOnce` selects a single one-time grant. For a Codex permission profile it grants only the requested network and filesystem fields for that turn.

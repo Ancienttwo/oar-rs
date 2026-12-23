@@ -200,6 +200,7 @@ pub async fn serve_mcp_tools(options: ServeMcpToolsOptions) -> Result<ServedMcpT
         url,
         headers: BTreeMap::from([("Authorization".into(), authorization.clone())]),
         origin: Some("serveMcpTools".into()),
+        approve_tools: false,
     };
     let cancel = tools.stop.clone();
     let state = Arc::new(Http {

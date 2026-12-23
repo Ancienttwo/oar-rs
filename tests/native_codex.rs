@@ -354,6 +354,47 @@ async fn check_history(dir: &Path, base: &str, id: &str) {
 }
 #[tokio::test]
 #[ignore = "set OAR_TEST_CODEX_BIN for an installed native Codex app-server"]
+async fn native_codex_runs_the_tools_of_an_approved_server_without_asking() {
+    use std::{
+        io::Write,
+        sync::atomic::{AtomicUsize, Ordering},
+        time::Duration,
+    };
+    for approved in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let (base, _, server) = provider(dir.path()).await;
+        let config = dir.path().join("codex-home/config.toml");
+        // Top-level keys come before the first table.
+        let tables = std::fs::read_to_string(&config).unwrap();
+        let mut file = std::fs::File::create(&config).unwrap();
+        write!(file, "approval_policy = \"on-request\"\n{tables}").unwrap();
+        let executions = Arc::new(AtomicUsize::new(0));
+        let echo = native::echo_server(executions.clone(), false).await;
+        let mut opts = native::isolated_options(&codex_command(dir.path(), &base)).model("gpt-5.4");
+        opts.native_permissions = Some("inherit".into());
+        let mut tools = echo.server.clone();
+        if let McpServer::Http { approve_tools, .. } = &mut tools {
+            *approve_tools = approved;
+        }
+        opts.mcp_servers.push(tools);
+        let end = tokio::time::timeout(Duration::from_secs(40), async {
+            let session = codex_runtime().open(opts).await.unwrap();
+            let prompt = session.prompt("invoke-test-echo").await.unwrap();
+            prompt.ensure_accepted().unwrap();
+            let end = session.await_turn_end(prompt.request.seq, None).await;
+            session.dispose().await.unwrap();
+            end.unwrap()
+        })
+        .await
+        .unwrap();
+        echo.close().await.unwrap();
+        server.abort();
+        assert_eq!(end, TurnEnd::Outcome(TurnOutcome::completed()));
+        assert_eq!(executions.load(Ordering::SeqCst), usize::from(approved));
+    }
+}
+#[tokio::test]
+#[ignore = "set OAR_TEST_CODEX_BIN for an installed native Codex app-server"]
 async fn native_codex_host_and_decline_handle_exec_approvals() {
     use std::time::Duration;
     use tokio::time::timeout;
