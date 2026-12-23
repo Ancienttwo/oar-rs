@@ -486,6 +486,14 @@ impl Process {
             self.family.capture(self.pid).await;
         }
     }
+    /// Remember descendants before a native cancel can reparent them.
+    #[cfg(feature = "sdk")]
+    pub async fn observe_descendants(&self) {
+        #[cfg(unix)]
+        if !self.exited() {
+            self.family.observe(self.pid).await;
+        }
+    }
     pub async fn terminate(&self) -> Result<Exit> {
         self.shutdown(true).await
     }

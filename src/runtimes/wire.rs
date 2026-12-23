@@ -1168,6 +1168,9 @@ impl Wire {
     pub async fn resources(&self) -> Result<Option<Value>> {
         Ok(self.process.resources().await?.map(|r| json!(r)))
     }
+    pub async fn observe_descendants(&self) {
+        self.process.observe_descendants().await;
+    }
     pub async fn capture_descendants(&self) {
         self.process.capture_descendants().await;
     }

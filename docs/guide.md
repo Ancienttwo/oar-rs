@@ -23,7 +23,7 @@ Set `OAR_KILL_GRACE_MS` in the host environment before starting a runtime. The d
 
 On disposal, idle Claude sessions receive stdin EOF so that `SessionEnd` hooks can finish. On POSIX, active Claude sessions also receive SIGTERM across the runtime's process group. If the host dies, the guardian sends the group SIGTERM and uses the same grace period. Windows uses a Job Object for host exit. After a forced stop, OAR allows up to five more seconds to confirm cleanup.
 
-`dispose()` returns `Ok` once the runtime exited and the descendants seen under it when shutdown began are gone. On Unix, OAR does not track processes that were reparented before then, such as a daemon started by a tool, or detached children of a runtime that exited on its own. They can outlive `Ok`. If OAR cannot confirm that a known descendant stopped, `dispose()` returns `Error::CleanupUnconfirmed`. The exit reason in the session log says the same. Check for survivors before removing the working directory.
+`dispose()` returns `Ok` once the runtime exited and the descendants seen under it when shutdown began are gone. On Unix, OAR does not track processes that were reparented before then, such as a daemon started by a tool, or detached children of a runtime that exited on its own. They can outlive `Ok`. If OAR cannot read the process table during shutdown or confirm that a known descendant stopped, `dispose()` returns `Error::CleanupUnconfirmed`. The exit reason in the session log says the same. Check for survivors before removing the working directory. `oar run` prints a warning and keeps the exit code of the turn.
 
 ### Change Codex settings between turns
 
