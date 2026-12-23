@@ -1634,7 +1634,8 @@
           "maxTokens": "This adapter has no verified per-session output token limit",
           "modelRequests": "Claude model request capture needs a verified installation of 2.1.274 or later",
           "userQuestions": "Claude user questions need a verified installation of 2.1.274 or later",
-          "approvals": "Claude host approvals need a verified installation of 2.1.274 or later"
+          "approvals": "Claude host approvals need a verified installation of 2.1.274 or later",
+          "nativePermissions": "Claude native permission inheritance needs a verified installation of 2.1.274 or later"
         },
         "steer": true,
         "images": true,
