@@ -74,6 +74,33 @@ fn no_native(v: &Value) -> bool {
     v.get("usages")
         .is_none_or(|v| v.as_object().is_some_and(|m| m.is_empty()))
 }
+/// The `usages` rows Kimi's own usage view reads (2.6.3 to 2.10.2). A damaged
+/// row is skipped, never read as zero.
+fn quota_windows(v: &Value) -> Vec<Window> {
+    [
+        ("limit_5h", "5h limit"),
+        ("limit_7d", "Weekly limit"),
+        ("limit_month_total", "Monthly limit"),
+        ("limit_month_code", "Monthly code limit"),
+    ]
+    .into_iter()
+    .filter_map(|(k, label)| {
+        let row = &v["usages"][k];
+        let ratio = &row["used_ratio"];
+        let ratio = ratio
+            .as_f64()
+            .or_else(|| ratio.as_str()?.trim().parse().ok())
+            .filter(|n| n.is_finite() && *n >= 0.)?;
+        Some(Window {
+            label: label.into(),
+            scope: Some(Scope::Account),
+            resets_at: instant(&row["reset_time"]),
+            used_ratio: used_ratio_of(ratio),
+            ..Default::default()
+        })
+    })
+    .collect()
+}
 pub fn project_kimi_usage(
     v: &Value,
     email: Option<String>,
@@ -83,14 +110,17 @@ pub fn project_kimi_usage(
     if !v.is_object() {
         return Err(Error::protocol("Expected Kimi usage object"));
     }
-    let mut windows = vec![];
-    windows.extend(row(&v["usage"], None, Some("Weekly limit".into())));
-    for limit in list(&v["limits"]) {
-        windows.extend(row(
-            &limit["detail"],
-            trimmed(limit, "name"),
-            label(&limit["window"]),
-        ))
+    let mut windows = quota_windows(v);
+    if windows.is_empty() {
+        // The older shape, when no current row is usable.
+        windows.extend(row(&v["usage"], None, Some("Weekly limit".into())));
+        for limit in list(&v["limits"]) {
+            windows.extend(row(
+                &limit["detail"],
+                trimmed(limit, "name"),
+                label(&limit["window"]),
+            ))
+        }
     }
     let mut rate_limited = windows.iter().any(|w| w.used_ratio == 1.);
     if let Some((left, cap, used)) = wallet(&v["boosterWallet"]) {
@@ -166,7 +196,7 @@ pub fn project_kimi_native_usage(v: &Value) -> Result<Snapshot> {
     }))
 }
 async fn native(ins: &Installation, q: &QueryOptions, token_file: &Path) -> Result<Snapshot> {
-    let mut web = runtimes::kimi::Web::start(ins, &q.session(), false)
+    let web = runtimes::kimi::Web::start(ins, &q.session(), false)
         .await?
         .ok_or_else(|| Error::protocol("No Kimi Web server"))?;
     let read = async {
@@ -206,7 +236,7 @@ async fn native(ins: &Installation, q: &QueryOptions, token_file: &Path) -> Resu
         Ok(result)
     }
     .await;
-    let _ = web.shutdown().await;
+    let _ = web.finish().await;
     read
 }
 fn revoked(v: &Value) -> bool {
