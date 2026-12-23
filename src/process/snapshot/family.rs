@@ -111,6 +111,10 @@ impl Family {
         }
         saved.failure.take().map_or(Ok(()), Err)
     }
+    #[cfg(all(test, feature = "sdk"))]
+    pub fn fail(&self, reason: &str) {
+        self.saved.lock().failure = Some(reason.into())
+    }
 }
 
 #[cfg(test)]

@@ -15,6 +15,8 @@
 
 关闭空闲的 Claude 会话时，OAR 会关闭标准输入，让 `SessionEnd` 钩子跑完。在 POSIX 系统上，关闭仍在执行任务的 Claude 会话时，OAR 还会向运行时所在进程组发送 SIGTERM。若宿主意外退出，守护进程也会向该进程组发送 SIGTERM 并遵循相同的等待上限。Windows 通过 Job Object 在宿主退出时清理进程。强制停止后，OAR 最多再等 5 秒确认清理结果。
 
+运行时已退出，且关闭开始时查到的子孙进程都已结束，`dispose()` 才返回 `Ok`。在 Unix 上，OAR 不跟踪此前已脱离父进程的进程（例如工具启动的守护进程），也不跟踪运行时自行退出后留下的脱离进程，它们可能在返回 `Ok` 后继续运行。如果无法确认已知的子孙进程是否结束，`dispose()` 返回 `Error::CleanupUnconfirmed`，会话记录中的退出原因也会注明。删除工作目录前请检查残留进程。
+
 ## 在回合之间切换 Codex 设置
 
 Codex app-server 0.133.0 及以上版本支持在同一会话中切换模型和推理强度。等当前回合结束后，用 `session.features().configure` 检查当前版本是否支持。
@@ -68,7 +70,7 @@ Codex 和 Muse 的显式审批策略优先于 `native_permissions = Some("inheri
 
 - `Error::ModelConfirmation` 提供请求与实际报告的模型标识，以及可用的目录候选标识。未读取目录和目录为空可以区分。
 - `Error::ResumeCwd` 提供会话标识、请求目录、已保存目录和具体原因。`Error::RuntimeFailure` 可附带错误码、凭据问题、HTTP 状态及脱敏后的厂商诊断。
-- 运行时退出时，等待中的控制请求会收到 `RejectionCode::RuntimeExited`。若 `dispose()` 返回错误，可以再次调用。并发调用会共享同一次关闭结果。
+- 运行时退出时，等待中的控制请求会收到 `RejectionCode::RuntimeExited`。若 `dispose()` 返回错误，可以再次调用。并发调用会共享同一次关闭结果。`Error::CleanupUnconfirmed` 不会因重试而改变：运行时已经退出，再次调用仍返回同一错误。
 - 登录界面可实现 `ProviderLoginInteraction::prompt_with_signal`。输入结束或提示框被关闭时，SDK 会取消本次提示的令牌。`on_event` 同步取消并报错时，登录结果优先返回 `Cancelled`。
 
 ## 纯文本客户端

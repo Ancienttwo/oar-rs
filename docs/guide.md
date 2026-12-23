@@ -23,6 +23,8 @@ Set `OAR_KILL_GRACE_MS` in the host environment before starting a runtime. The d
 
 On disposal, idle Claude sessions receive stdin EOF so that `SessionEnd` hooks can finish. On POSIX, active Claude sessions also receive SIGTERM across the runtime's process group. If the host dies, the guardian sends the group SIGTERM and uses the same grace period. Windows uses a Job Object for host exit. After a forced stop, OAR allows up to five more seconds to confirm cleanup.
 
+`dispose()` returns `Ok` once the runtime exited and the descendants seen under it when shutdown began are gone. On Unix, OAR does not track processes that were reparented before then, such as a daemon started by a tool, or detached children of a runtime that exited on its own. They can outlive `Ok`. If OAR cannot confirm that a known descendant stopped, `dispose()` returns `Error::CleanupUnconfirmed`. The exit reason in the session log says the same. Check for survivors before removing the working directory.
+
 ### Change Codex settings between turns
 
 Codex app-server 0.133.0 and later can change the model and reasoning effort on an open thread. Wait for the current turn to end and check the live session before offering this control.
@@ -76,7 +78,7 @@ For a live session, `experimental_codex_native(&session)` returns a channel on t
 
 - `Error::ModelConfirmation` keeps the requested and reported model IDs and any catalog selector IDs. An absent catalog and an empty catalog have different meanings.
 - `Error::ResumeCwd` includes the session ID, the requested and saved directories, and a `ResumeCwdReason`. `Error::RuntimeFailure` can include a code, credential problem, HTTP status and redacted native evidence.
-- An interrupted transport rejects pending controls with `RejectionCode::RuntimeExited`. If `dispose()` returns an error, callers can retry it. Concurrent callers share one attempt.
+- An interrupted transport rejects pending controls with `RejectionCode::RuntimeExited`. If `dispose()` returns an error, callers can retry it. Concurrent callers share one attempt. `Error::CleanupUnconfirmed` is final: the runtime has exited and later calls return the same error.
 - Login hosts with a separate UI can override `ProviderLoginInteraction::prompt_with_signal`. Its token is cancelled when the prompt finishes or is dismissed. Synchronous cancellation inside `on_event` takes priority over an interaction error.
 
 ## Text clients
