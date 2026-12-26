@@ -51,7 +51,9 @@ Set `SessionOptions::approvals` on every open, resume or fork. `Some(ApprovalPol
 | [Codex](../tests/codex_approvals.rs) | `approvalPolicy = "never"` and `danger-full-access` | App-server v2 uses `on-request` with the user reviewer. The sandbox defaults to `workspace-write` and `OAR_CODEX_SANDBOX=read-only` tightens it. Explicit sandbox overrides in `launch_args` still take precedence. |
 | [Muse](../tests/muse_approvals.rs) | `allowAll` | MSP uses `promptUnmatched` or `denyUnmatched` with the `:ask-me` profile. The CLI starts without `--disable-sandbox` and `--trust-workspace`. |
 
-On Codex and Muse, explicit approval policies take precedence over `native_permissions = Some("inherit".into())`. With approvals omitted, `inherit` preserves native permission settings. Operations that the agent can run without approval may still execute. Use a separate sandbox for filesystem or network isolation.
+On Claude Code, Codex and Muse, explicit approval policies take precedence over `native_permissions = Some("inherit".into())`. With approvals omitted, `inherit` preserves native permission settings. Operations that the agent can run without approval may still execute. Use a separate sandbox for filesystem or network isolation.
+
+With `inherit`, Claude Code 2.1.274 and later starts without `--dangerously-skip-permissions` or `--permission-mode`, so `permissions.defaultMode` and the allow and deny rules in its settings apply. Actions that would prompt are declined. A `--permission-mode` in `launch_args` still takes precedence. If the settings select `dontAsk`, Claude also blocks host questions.
 
 In host mode, follow `session.raw_events(Some(&session.start()))` while the turn runs. Waiting only for the turn to finish can leave a tool blocked. Read the native `ToApp` request with `approval_of`, show the action and choices, then call `session.answer_approval` with the **request ID**. The tool call ID may differ. `session.features().approvals` reports whether this control is active.
 
