@@ -477,6 +477,8 @@ impl SessionAdapter for Driver {
             task.await
                 .map_err(|_| Error::protocol("KAP driver stopped unexpectedly"))?
         }
+        // The driver task publishes the exit and discards shutdown errors.
+        self.process.close().await?.confirm_cleanup()?;
         Ok(None)
     }
 }
