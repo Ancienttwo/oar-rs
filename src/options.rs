@@ -48,8 +48,9 @@ pub enum McpServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         origin: Option<String>,
         /// Let Codex run every tool of this server without asking. Set it only
-        /// when the server itself decides about each call. Rules of the user
-        /// that disable a tool still apply. Other runtimes ignore it.
+        /// when the server itself decides about each call. It also applies
+        /// under an explicit approval policy, including `Decline`. Rules of the
+        /// user that disable a tool still apply. Other runtimes ignore it.
         #[serde(
             default,
             rename = "approveTools",
